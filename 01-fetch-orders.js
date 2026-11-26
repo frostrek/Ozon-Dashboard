@@ -17,7 +17,7 @@ export async function fetchOrders(runDir, logger) {
 
   const ORDER_LIMIT = CONFIG.ORDER_LIMIT;
   const DAYS_BACK = CONFIG.DAYS_BACK;
-  const STATUS = CONFIG.STATUS;
+  const STATUS = process.env.PIPELINE_STATUS || CONFIG.STATUS;
   const OUTPUT_FILE = `${runDir}/${CONFIG.filenames.raw}`;
 
   const BASE_URL = "https://api-seller.ozon.ru";
@@ -27,12 +27,16 @@ export async function fetchOrders(runDir, logger) {
     "Content-Type": "application/json",
   };
 
-  const DATE_TO = process.env.PIPELINE_DATE_TO
-    ? new Date(`${process.env.PIPELINE_DATE_TO}T23:59:59.000Z`)
-    : new Date();
-  const DATE_FROM = process.env.PIPELINE_DATE_FROM
-    ? new Date(`${process.env.PIPELINE_DATE_FROM}T00:00:00.000Z`)
-    : new Date(DATE_TO.getTime() - DAYS_BACK * 24 * 60 * 60 * 1000);
+  const DATE_TO = process.env.PIPELINE_TO
+    ? new Date(process.env.PIPELINE_TO)
+    : process.env.PIPELINE_DATE_TO
+      ? new Date(`${process.env.PIPELINE_DATE_TO}T23:59:59.999Z`)
+      : new Date();
+  const DATE_FROM = process.env.PIPELINE_SINCE
+    ? new Date(process.env.PIPELINE_SINCE)
+    : process.env.PIPELINE_DATE_FROM
+      ? new Date(`${process.env.PIPELINE_DATE_FROM}T00:00:00.000Z`)
+      : new Date(DATE_TO.getTime() - DAYS_BACK * 24 * 60 * 60 * 1000);
 
   const MAX_RETRIES = 3;
   const RETRY_DELAY = 2000;
@@ -93,7 +97,7 @@ export async function fetchOrders(runDir, logger) {
     let seen = 0;
     let page = 0;
     let cursor = "";
-    const PAGE_SIZE = 50;
+    const PAGE_SIZE = 1000;
 
     logger.info(`📦 Fetching orders (status=${STATUS})...`);
 

@@ -24,11 +24,20 @@ const ORDER_PICTURE_STATUSES = [
 ];
 
 function orderWindow() {
+    const sinceEnv = String(process.env.PIPELINE_SINCE || '').trim();
+    const toEnv = String(process.env.PIPELINE_TO || '').trim();
+    if (sinceEnv && toEnv) {
+        const since = new Date(sinceEnv);
+        const end = new Date(toEnv);
+        if (!Number.isNaN(since.getTime()) && !Number.isNaN(end.getTime()) && since <= end) {
+            return { since, to: end, label: `${since.toLocaleString('en-IN')} to ${end.toLocaleString('en-IN')}` };
+        }
+    }
     const from = String(process.env.PIPELINE_DATE_FROM || '').trim();
     const to = String(process.env.PIPELINE_DATE_TO || '').trim();
     if (/^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(to)) {
         const since = new Date(`${from}T00:00:00.000Z`);
-        const end = new Date(`${to}T23:59:59.000Z`);
+        const end = new Date(`${to}T23:59:59.999Z`);
         if (!Number.isNaN(since.getTime()) && !Number.isNaN(end.getTime()) && since <= end) {
             return { since, to: end, label: `${from} to ${to}` };
         }

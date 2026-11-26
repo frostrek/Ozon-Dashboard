@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/prisma';
+import { orderWhere } from '../../../../lib/orders/listOrders';
 import { renderOrdersToPdf } from '../../../../03-generate.js';
 import { translateBulk } from '../../../../lib/labels/utils/translate';
 import { renderThermalLabelsForOrders } from '../../../../lib/labels/thermalOrderService';
@@ -100,21 +101,30 @@ async function translateOrdersForPdf(orders) {
 
 export async function POST(request) {
   const body = await request.json().catch(() => ({}));
-  const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).map((id) => String(id || '').trim()).filter(Boolean))].slice(0, 250);
+  const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).map((id) => String(id || '').trim()).filter(Boolean))];
   const format = String(body.format || 'thermal').toLowerCase();
 
-  if (!ids.length) {
+  let rows = [];
+  if (ids.length > 0) {
+    rows = await prisma.order.findMany({
+      where: { id: { in: ids } },
+      include: { account: true },
+    });
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    rows = ids.map((id) => byId.get(id)).filter(Boolean);
+  } else if (body.filter && typeof body.filter === 'object') {
+    const where = orderWhere(body.filter);
+    rows = await prisma.order.findMany({
+      where,
+      include: { account: true },
+      orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+    });
+  } else {
     return NextResponse.json({ error: 'Select at least one order.' }, { status: 400 });
   }
 
-  const rows = await prisma.order.findMany({
-    where: { id: { in: ids } },
-    include: { account: true },
-  });
-  const byId = new Map(rows.map((row) => [row.id, row]));
   const orders = [];
-  for (const id of ids) {
-    const row = byId.get(id);
+  for (const row of rows) {
     if (!row) continue;
     let parsed = {};
     try {

@@ -157,6 +157,9 @@ export default function PipelineClient({ accounts, initialAccountId }) {
   const [runningRun, setRunningRun] = useState(null);
   const [dateFrom, setDateFrom] = useState(() => shiftDay(localDay(), -2));
   const [dateTo, setDateTo] = useState(() => localDay());
+  const [timeFrom, setTimeFrom] = useState('00:00');
+  const [timeTo, setTimeTo] = useState('23:59');
+  const [orderStatus, setOrderStatus] = useState('awaiting_packaging');
   const [preset, setPreset] = useState('3days');
   const [errorRun, setErrorRun] = useState(null);
   const [downloadingMap, setDownloadingMap] = useState({});
@@ -197,18 +200,31 @@ export default function PipelineClient({ accounts, initialAccountId }) {
   function applyPreset(type) {
     setPreset(type);
     const today = localDay();
-    if (type === 'today') {
+    if (type === '10am') {
       setDateFrom(today);
+      setTimeFrom('10:00');
+      setDateTo(shiftDay(today, 1));
+      setTimeTo('10:00');
+    } else if (type === 'today') {
+      setDateFrom(today);
+      setTimeFrom('00:00');
       setDateTo(today);
+      setTimeTo('23:59');
     } else if (type === '3days') {
       setDateFrom(shiftDay(today, -2));
+      setTimeFrom('00:00');
       setDateTo(today);
+      setTimeTo('23:59');
     } else if (type === '7days') {
       setDateFrom(shiftDay(today, -6));
+      setTimeFrom('00:00');
       setDateTo(today);
+      setTimeTo('23:59');
     } else if (type === '30days') {
       setDateFrom(shiftDay(today, -29));
+      setTimeFrom('00:00');
       setDateTo(today);
+      setTimeTo('23:59');
     }
   }
   const [outcome, setOutcome] = useState(null);
@@ -366,10 +382,14 @@ export default function PipelineClient({ accounts, initialAccountId }) {
     setStarting(true);
     setError('');
     try {
+      const sinceDate = dateFrom ? new Date(`${dateFrom}T${timeFrom || '00:00'}:00`) : null;
+      const toDate = dateTo ? new Date(`${dateTo}T${timeTo || '23:59'}:59.999`) : null;
+      const sinceIso = sinceDate && !Number.isNaN(sinceDate.getTime()) ? sinceDate.toISOString() : '';
+      const toIso = toDate && !Number.isNaN(toDate.getTime()) ? toDate.toISOString() : '';
       const res = await fetch('/api/pipeline/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ accountId, dateFrom, dateTo }),
+        body: JSON.stringify({ accountId, dateFrom, dateTo, sinceIso, toIso, orderStatus }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Could not start the pipeline');
@@ -430,6 +450,13 @@ export default function PipelineClient({ accounts, initialAccountId }) {
             <div className="pipe-shortcuts" role="group" aria-label="Date range shortcuts">
               <button
                 type="button"
+                className={`pipe-preset-btn ${preset === '10am' ? 'is-active' : ''}`}
+                onClick={() => applyPreset('10am')}
+              >
+                10 AM → 10 AM
+              </button>
+              <button
+                type="button"
                 className={`pipe-preset-btn ${preset === 'today' ? 'is-active' : ''}`}
                 onClick={() => applyPreset('today')}
               >
@@ -459,32 +486,67 @@ export default function PipelineClient({ accounts, initialAccountId }) {
             </div>
           </div>
 
-          {/* FROM Date */}
+          {/* FROM Date & Time */}
           <label className="field pipe-date-field" htmlFor="pipeline-from">
             <span className="field-label">FROM</span>
-            <input
-              id="pipeline-from"
-              type="date"
-              value={dateFrom}
-              onChange={(event) => {
-                setDateFrom(event.target.value);
-                setPreset('custom');
-              }}
-            />
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <input
+                id="pipeline-from"
+                type="date"
+                value={dateFrom}
+                onChange={(event) => {
+                  setDateFrom(event.target.value);
+                  setPreset('custom');
+                }}
+              />
+              <input
+                aria-label="From time"
+                type="time"
+                value={timeFrom}
+                onChange={(event) => {
+                  setTimeFrom(event.target.value);
+                  setPreset('custom');
+                }}
+              />
+            </div>
           </label>
 
-          {/* TO Date */}
+          {/* TO Date & Time */}
           <label className="field pipe-date-field" htmlFor="pipeline-to">
             <span className="field-label">TO</span>
-            <input
-              id="pipeline-to"
-              type="date"
-              value={dateTo}
-              onChange={(event) => {
-                setDateTo(event.target.value);
-                setPreset('custom');
-              }}
-            />
+            <div style={{ display: 'flex', gap: '6px' }}>
+              <input
+                id="pipeline-to"
+                type="date"
+                value={dateTo}
+                onChange={(event) => {
+                  setDateTo(event.target.value);
+                  setPreset('custom');
+                }}
+              />
+              <input
+                aria-label="To time"
+                type="time"
+                value={timeTo}
+                onChange={(event) => {
+                  setTimeTo(event.target.value);
+                  setPreset('custom');
+                }}
+              />
+            </div>
+          </label>
+
+          {/* Order Status Source */}
+          <label className="field pipe-date-field" htmlFor="pipeline-status">
+            <span className="field-label">Order Source</span>
+            <select
+              id="pipeline-status"
+              value={orderStatus}
+              onChange={(event) => setOrderStatus(event.target.value)}
+            >
+              <option value="awaiting_packaging">Awaiting Packaging (Normal)</option>
+              <option value="awaiting_deliver">Awaiting Shipping (Historical)</option>
+            </select>
           </label>
 
           {/* Start/Stop Button */}

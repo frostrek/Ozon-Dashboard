@@ -254,7 +254,7 @@ export function registerHelpers() {
     const d = dimensions.depth ?? 0;
     const h = dimensions.height ?? 0;
     if (!w && !d && !h) return "—";
-    return `${w} × ${d} × ${h} mm`;
+    return `${w} × ${d} × ${h}`;
   });
   Handlebars.registerHelper("barcodeSvg", (text) => {
     return new Handlebars.SafeString(generateBarcodeSvg(String(text || ""), 34));
@@ -364,28 +364,10 @@ export async function generatePdfs(runDir, logger) {
       }));
     }
 
-    // Generate 2 orders/products per A4 sheet for final.pdf to eliminate blank whitespace
+    // Merge individual 1-order-per-page PDFs into final.pdf so every order matches the exact Ozon reference format
     if (ok.length > 0) {
-      const pairs = [];
-      for (let i = 0; i < dataArray.length; i += 2) {
-        pairs.push(dataArray.slice(i, i + 2));
-      }
-
-      const merged = await PDFDocument.create();
-      for (let i = 0; i < pairs.length; i += CONCURRENCY) {
-        const batch = pairs.slice(i, i + CONCURRENCY);
-        const pages = await Promise.all(batch.map(async (pair) => {
-          const preparedList = pair.map((order) => prepareOrder(order, imageCache));
-          return htmlToPdf(browser, template({ orders: preparedList }));
-        }));
-        for (const bytes of pages) {
-          const doc = await PDFDocument.load(bytes);
-          const copied = await merged.copyPages(doc, doc.getPageIndices());
-          copied.forEach((page) => merged.addPage(page));
-        }
-      }
-      await writeFile(finalPdfPath, Buffer.from(await merged.save()));
-      logger.info(`📄 Final PDF created (2 items/page): ${finalPdfPath}`);
+      await mergePdfs(ok.map((item) => item.file), finalPdfPath);
+      logger.info(`📄 Final PDF created (1 order/page): ${finalPdfPath}`);
     }
   } finally {
     await browser.close();
@@ -405,17 +387,12 @@ export async function renderOrdersToPdf(orders) {
   const merged = await PDFDocument.create();
   const concurrency = process.env.RENDER ? 1 : 4;
 
-  const pairs = [];
-  for (let i = 0; i < list.length; i += 2) {
-    pairs.push(list.slice(i, i + 2));
-  }
-
   try {
-    for (let index = 0; index < pairs.length; index += concurrency) {
-      const batch = pairs.slice(index, index + concurrency);
-      const pages = await Promise.all(batch.map(async (pair) => {
-        const preparedList = pair.map((order) => prepareOrder(order, imageCache));
-        return htmlToPdf(browser, template({ orders: preparedList }));
+    for (let index = 0; index < list.length; index += concurrency) {
+      const batch = list.slice(index, index + concurrency);
+      const pages = await Promise.all(batch.map(async (order) => {
+        const prepared = prepareOrder(order, imageCache);
+        return htmlToPdf(browser, template({ orders: [prepared] }));
       }));
       for (const bytes of pages) {
         const doc = await PDFDocument.load(bytes);

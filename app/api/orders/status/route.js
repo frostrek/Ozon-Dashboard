@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/prisma';
 import { nextOzonStatuses } from '../../../../lib/orders/statusMap';
 import { changePostingStatus, listCancelReasons } from '../../../../lib/ozon/changeOrderStatus';
+import { bumpOrdersCache } from '../../../../lib/orders/listOrders';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -66,5 +67,6 @@ export async function POST(request) {
     }
   }
 
+  if (updated.length > 0) bumpOrdersCache();
   return NextResponse.json({ updated, failed });
 }

@@ -13,6 +13,9 @@ export async function POST(req) {
     let runAll = false;
     let dateFrom = '';
     let dateTo = '';
+    let sinceIso = '';
+    let toIso = '';
+    let orderStatus = '';
 
     const contentType = req.headers.get('content-type') || '';
     if (contentType.includes('application/json')) {
@@ -21,6 +24,9 @@ export async function POST(req) {
       runAll = Boolean(body.all);
       dateFrom = body.dateFrom;
       dateTo = body.dateTo;
+      sinceIso = body.sinceIso || '';
+      toIso = body.toIso || '';
+      orderStatus = body.orderStatus || '';
     } else {
       const formData = await req.formData();
       accountId = formData.get('accountId');
@@ -52,12 +58,23 @@ export async function POST(req) {
     }
 
     const dates = {};
-    if (dateFrom || dateTo) {
+    if (sinceIso && toIso) {
+      const s = new Date(sinceIso);
+      const t = new Date(toIso);
+      if (Number.isNaN(s.getTime()) || Number.isNaN(t.getTime()) || s > t) {
+        return NextResponse.json({ error: 'The start date/time must be on or before the end date/time.' }, { status: 400 });
+      }
+      dates.sinceIso = s.toISOString();
+      dates.toIso = t.toISOString();
+    } else if (dateFrom || dateTo) {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(String(dateFrom)) || !/^\d{4}-\d{2}-\d{2}$/.test(String(dateTo)) || dateFrom > dateTo) {
         return NextResponse.json({ error: 'Choose a from date and an end date. The from date must be on or before the end date.' }, { status: 400 });
       }
       dates.dateFrom = String(dateFrom);
       dates.dateTo = String(dateTo);
+    }
+    if (orderStatus === 'awaiting_packaging' || orderStatus === 'awaiting_deliver') {
+      dates.orderStatus = orderStatus;
     }
 
     const started = await startPipelineRun(String(accountId), dates);

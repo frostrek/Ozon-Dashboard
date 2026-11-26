@@ -2,8 +2,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import TypeSelect from '../components/TypeSelect';
-import ListPager from '../components/ListPager';
-import { FETCH_SIZE, UI_BATCH, useBatchScroll } from '../hooks/useBatchScroll';
+import { FETCH_SIZE, useBatchScroll } from '../hooks/useBatchScroll';
 import { replaceQuery } from '../lib/replaceQuery';
 
 const STATUS_LABEL = {
@@ -318,9 +317,15 @@ function TabIcon({ name }) {
 }
 
 
-function OrderDrawer({ order, onClose }) {
+function OrderDrawer({ order, onClose, onSaveOrderPdf, savingOrderPdf }) {
   if (!order) return null;
-  const d = order._parsed;
+  const d = order._parsed || {};
+  const customerName = String(d.customer?.name || d.addressee?.name || '').trim() || 'Not provided';
+  const customerAddress = String(d.customer?.address?.address_tail || '').trim();
+  const customerCity = String(d.customer?.address?.city || d.analytics_data?.city || '').trim();
+  const customerCountry = String(d.customer?.address?.country || '').trim();
+  const pvzCode = d.customer?.address?.pvz_code ? String(d.customer.address.pvz_code) : '';
+  const clusterTo = String(d.financial_data?.cluster_to || '').trim();
 
   return (
     <>
@@ -333,13 +338,22 @@ function OrderDrawer({ order, onClose }) {
         boxShadow:'-4px 0 24px rgba(0,0,0,0.12)', display:'flex', flexDirection:'column'
       }}>
         {/* Header */}
-        <div style={{ padding:'20px 24px', borderBottom:'1px solid #CCECE8', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
+        <div style={{ padding:'20px 24px', borderBottom:'1px solid #CCECE8', display:'flex', justifyContent:'space-between', alignItems:'center', gap:'8px' }}>
           <div>
             <p style={{ fontSize:'11px', color:'#5A7572', marginBottom:'4px', fontWeight:700, textTransform:'uppercase', letterSpacing:'0.04em' }}>Posting Number</p>
             <p style={{ fontSize:'16px', fontWeight:750, color:'#0C5D58', fontFamily:'monospace' }}>{order.posting_number}</p>
           </div>
-          <div style={{ display:'flex', gap:'8px', alignItems:'center' }}>
+          <div style={{ display:'flex', gap:'8px', alignItems:'center', flexWrap:'wrap', justifyContent:'flex-end' }}>
             <StatusBadge status={order.status} />
+            <button
+              type="button"
+              onClick={() => onSaveOrderPdf?.(order)}
+              disabled={savingOrderPdf}
+              style={{ background:'#0C5D58', color:'#fff', border:'1px solid #0C5D58', borderRadius:'8px', padding:'6px 12px', fontSize:'12px', fontWeight:650, cursor:'pointer' }}
+              title="Save order details in Ozon format (PDF)"
+            >
+              {savingOrderPdf ? 'Saving...' : 'Save Order (PDF)'}
+            </button>
             <button onClick={onClose} style={{ background:'#E8F5F4', color:'#0C5D58', border:'1px solid #B2E0DC', borderRadius:'8px', padding:'6px 12px', fontSize:'13px', fontWeight:650, cursor:'pointer' }}>✕ Close</button>
           </div>
         </div>
@@ -387,9 +401,12 @@ function OrderDrawer({ order, onClose }) {
 
           {/* Customer */}
           <Section title="Customer">
-            <Row label="Name"    value={d.customer?.name} />
-            <Row label="City"    value={d.customer?.address?.city} />
-            <Row label="Country" value={d.customer?.address?.country} />
+            <Row label="Recipient" value={customerName} />
+            <Row label="Address"   value={customerAddress} />
+            <Row label="PVZ Code"  value={pvzCode} />
+            <Row label="City"      value={customerCity} />
+            <Row label="Country"   value={customerCountry} />
+            {clusterTo ? <Row label="Cluster" value={clusterTo} /> : null}
           </Section>
 
           {/* Account */}
@@ -445,7 +462,7 @@ function Row({ label, value }) {
   );
 }
 
-export default function OrdersClient({ orders, statusCounts, accounts, currentStatus, currentAccount, currentDate, currentFrom = '', currentTo = '', currentFromTime = '', currentToTime = '', currentSearch, filteredCount = 0 }) {
+export default function OrdersClient({ orders, statusCounts, accounts, currentStatus, currentAccount, currentDate, currentFrom = '', currentTo = '', currentSearch, filteredCount = 0 }) {
   const router = useRouter();
   const [selected, setSelected] = useState(null);
   const [statusOverrides, setStatusOverrides] = useState({});
@@ -457,12 +474,8 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
   const [dateFilter, setDateFilter] = useState(currentDate || 'all');
   const [fromDate, setFromDate] = useState(currentFrom || '');
   const [toDate, setToDate] = useState(currentTo || '');
-  const [fromTime, setFromTime] = useState(currentFromTime || '');
-  const [toTime, setToTime] = useState(currentToTime || '');
   const [tempFromDate, setTempFromDate] = useState(currentFrom || '');
   const [tempToDate, setTempToDate] = useState(currentTo || '');
-  const [tempFromTime, setTempFromTime] = useState(currentFromTime || '');
-  const [tempToTime, setTempToTime] = useState(currentToTime || '');
   const [showCustomDate, setShowCustomDate] = useState(false);
   const customDateRef = useRef(null);
 
@@ -536,24 +549,61 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
     }
   }
 
+  const [manifestBusy, setManifestBusy] = useState(false);
+  const [savingOrderPdf, setSavingOrderPdf] = useState(false);
+  const syncInFlightRef = useRef(false);
+
+  async function syncWithOzon({ silent = false, modeOverride } = {}) {
+    if (syncInFlightRef.current) return;
+    syncInFlightRef.current = true;
+    if (!silent) setRefreshing(true);
+    try {
+      const mode = modeOverride || (statusFilter === 'AWAITING_DELIVERY' ? 'historical' : 'current');
+      const res = await fetch('/api/orders/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          accountId: accountFilter || 'all',
+          mode,
+          from: dateFilter === 'custom' ? fromDate : '',
+          to: dateFilter === 'custom' ? toDate : '',
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        if (!silent && typeof data.synced === 'number') {
+          setStatusNote(`✓ Synced ${data.synced} order${data.synced === 1 ? '' : 's'} from Ozon (${mode === 'historical' ? 'Awaiting Shipping' : 'Awaiting Packaging'}).`);
+        }
+        await scroll.refresh();
+      } else if (!silent) {
+        setPdfError(data.error || 'Could not sync orders from Ozon.');
+      }
+    } catch (err) {
+      if (!silent) console.error('[Orders] Sync failed:', err);
+    } finally {
+      syncInFlightRef.current = false;
+      if (!silent) setRefreshing(false);
+    }
+  }
+
+  useEffect(() => {
+    syncWithOzon({ silent: true });
+    const timer = setInterval(() => {
+      syncWithOzon({ silent: true });
+    }, 45000);
+    return () => clearInterval(timer);
+  }, [accountFilter, statusFilter]);
+
   async function handleRefresh() {
     if (refreshing) return;
-    setRefreshing(true);
-    try {
-      setStatusOverrides({});
-      router.refresh();
-      await scroll.refresh();
-    } catch (err) {
-      console.error('[Orders] Refresh failed:', err);
-    } finally {
-      setRefreshing(false);
-    }
+    setStatusOverrides({});
+    await syncWithOzon({ silent: false });
   }
   const scroll = useBatchScroll({
     initialItems: orders,
     initialTotal: filteredCount,
-    resetKey: `${statusFilter}|${accountFilter}|${dateFilter}|${fromDate}|${toDate}|${fromTime}|${toTime}|${searchFilter}`,
-    pageMode: true,
+    resetKey: `${statusFilter}|${accountFilter}|${dateFilter}|${fromDate}|${toDate}|${searchFilter}`,
+    pageMode: false,
     loadPage: async (page) => {
       const params = new URLSearchParams({
         page: String(page),
@@ -563,8 +613,6 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
         date: dateFilter || 'all',
         from: dateFilter === 'custom' ? (fromDate || '') : '',
         to: dateFilter === 'custom' ? (toDate || '') : '',
-        fromTime: dateFilter === 'custom' ? (fromTime || '') : '',
-        toTime: dateFilter === 'custom' ? (toTime || '') : '',
         q: searchFilter || '',
       });
       const response = await fetch(`/api/orders?${params}`, { cache: 'no-store' });
@@ -583,14 +631,10 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
       if (patch.date !== 'custom') {
         setFromDate('');
         setToDate('');
-        setFromTime('');
-        setToTime('');
       }
     }
     if (patch.from !== undefined) setFromDate(patch.from);
     if (patch.to !== undefined) setToDate(patch.to);
-    if (patch.fromTime !== undefined) setFromTime(patch.fromTime);
-    if (patch.toTime !== undefined) setToTime(patch.toTime);
     if (patch.q != null) setSearchFilter(patch.q);
   }
 
@@ -600,8 +644,6 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
     setDateFilter('all');
     setFromDate('');
     setToDate('');
-    setFromTime('');
-    setToTime('');
     setSearchFilter('');
     setQuery('');
   }
@@ -640,11 +682,9 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
       date: dateFilter === 'all' ? '' : dateFilter,
       from: dateFilter === 'custom' ? fromDate : '',
       to: dateFilter === 'custom' ? toDate : '',
-      fromTime: dateFilter === 'custom' ? fromTime : '',
-      toTime: dateFilter === 'custom' ? toTime : '',
       q: searchFilter,
     });
-  }, [searchFilter, statusFilter, accountFilter, dateFilter, fromDate, toDate, fromTime, toTime]);
+  }, [searchFilter, statusFilter, accountFilter, dateFilter, fromDate, toDate]);
   
   const toggleAll = () => {
       const pageIds = visibleOrders.map((order) => order.id);
@@ -664,16 +704,29 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
       return Math.max(0, days);
   };
 
+  function currentFilterPayload() {
+    return {
+      status: statusFilter || 'ALL',
+      account: accountFilter || 'all',
+      date: dateFilter || 'all',
+      from: dateFilter === 'custom' ? (fromDate || '') : '',
+      to: dateFilter === 'custom' ? (toDate || '') : '',
+      q: searchFilter || '',
+    };
+  }
+
   async function exportSelectedExcel() {
-      const subsetIds = selectedIds.size ? [...selectedIds] : scroll.loaded.map((order) => order.id);
-      if (subsetIds.length === 0 || excelBusy) return;
+      if ((selectedIds.size === 0 && scroll.total === 0) || excelBusy) return;
       setPdfError('');
       setExcelBusy(true);
       try {
+        const payload = selectedIds.size > 0
+          ? { ids: [...selectedIds] }
+          : { filter: currentFilterPayload() };
         const response = await fetch('/api/orders/excel', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ids: subsetIds }),
+          body: JSON.stringify(payload),
         });
         if (!response.ok) {
           const data = await response.json().catch(() => ({}));
@@ -691,6 +744,65 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
       } finally {
         setExcelBusy(false);
       }
+  }
+
+  async function exportManifestPdf() {
+    if ((selectedIds.size === 0 && scroll.total === 0) || manifestBusy) return;
+    setPdfError('');
+    setManifestBusy(true);
+    try {
+      const payload = selectedIds.size > 0
+        ? { ids: [...selectedIds], format: 'manifest' }
+        : { filter: currentFilterPayload(), format: 'manifest' };
+      const response = await fetch('/api/orders/pdf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        setPdfError(data.error || 'The manifest PDF could not be created.');
+        return;
+      }
+      const blob = await response.blob();
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = 'orders-manifest.pdf';
+      link.click();
+      URL.revokeObjectURL(link.href);
+    } catch {
+      setPdfError('The manifest PDF could not be created.');
+    } finally {
+      setManifestBusy(false);
+    }
+  }
+
+  async function saveSingleOrderPdf(order) {
+    if (!order?.id || savingOrderPdf) return;
+    setPdfError('');
+    setSavingOrderPdf(true);
+    try {
+      const response = await fetch('/api/orders/pdf', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: [order.id], format: 'manifest' }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        setPdfError(data.error || 'Could not save order details PDF.');
+        return;
+      }
+      const blob = await response.blob();
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `order-${order.posting_number || order.id}.pdf`;
+      link.click();
+      URL.revokeObjectURL(link.href);
+    } catch {
+      setPdfError('Could not save order details PDF.');
+    } finally {
+      setSavingOrderPdf(false);
+    }
   }
 
   async function downloadOzonDocument(kind) {
@@ -883,18 +995,16 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
               onClick={() => {
                 setTempFromDate(fromDate);
                 setTempToDate(toDate);
-                setTempFromTime(fromTime);
-                setTempToTime(toTime);
                 setShowCustomDate(!showCustomDate);
               }}
               className={`orders-custom-date-btn${dateFilter === 'custom' ? ' is-on' : ''}`}
-              aria-label="Custom date and time range"
-              title="Custom date and time range"
+              aria-label="Custom date range"
+              title="Custom date range"
             >
               <Icon><rect x="4" y="5" width="16" height="15" rx="2" /><path d="M8 3v4M16 3v4M4 10h16" /></Icon>
               <span>
                 {dateFilter === 'custom' && (fromDate || toDate)
-                  ? `${fromDate || '...'}${fromTime ? ' ' + fromTime : ''} — ${toDate || '...'}${toTime ? ' ' + toTime : ''}`
+                  ? `${fromDate || '...'} — ${toDate || '...'}`
                   : 'Custom'}
               </span>
               <Icon><path d="m6 9 6 6 6-6" /></Icon>
@@ -903,7 +1013,7 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
             {showCustomDate ? (
               <div className="orders-custom-popover">
                 <div className="orders-custom-popover-header">
-                  <strong>Date & Time Range</strong>
+                  <strong>Date Range</strong>
                   <button
                     type="button"
                     className="orders-custom-close-btn"
@@ -925,30 +1035,12 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
                     />
                   </div>
                   <div className="orders-custom-group">
-                    <label className="orders-custom-label">From Time</label>
-                    <input
-                      type="time"
-                      className="orders-custom-input"
-                      value={tempFromTime}
-                      onChange={(e) => setTempFromTime(e.target.value)}
-                    />
-                  </div>
-                  <div className="orders-custom-group">
                     <label className="orders-custom-label">To Date</label>
                     <input
                       type="date"
                       className="orders-custom-input"
                       value={tempToDate}
                       onChange={(e) => setTempToDate(e.target.value)}
-                    />
-                  </div>
-                  <div className="orders-custom-group">
-                    <label className="orders-custom-label">To Time</label>
-                    <input
-                      type="time"
-                      className="orders-custom-input"
-                      value={tempToTime}
-                      onChange={(e) => setTempToTime(e.target.value)}
                     />
                   </div>
                 </div>
@@ -960,9 +1052,7 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
                     onClick={() => {
                       setTempFromDate('');
                       setTempToDate('');
-                      setTempFromTime('');
-                      setTempToTime('');
-                      applyFilters({ date: 'all', from: '', to: '', fromTime: '', toTime: '' });
+                      applyFilters({ date: 'all', from: '', to: '' });
                       setShowCustomDate(false);
                     }}
                   >
@@ -977,8 +1067,6 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
                         date: 'custom',
                         from: tempFromDate,
                         to: tempToDate,
-                        fromTime: tempFromTime,
-                        toTime: tempToTime,
                       });
                       setShowCustomDate(false);
                     }}
@@ -1014,7 +1102,7 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
               <Icon><circle cx="11" cy="11" r="6" /><path d="m16 16 4 4" /></Icon>
             </button>
           </form>
-          <button type="button" className="dash-outline" onClick={exportSelectedExcel} disabled={excelBusy || (selectedIds.size === 0 && scroll.loaded.length === 0)}>
+          <button type="button" className="dash-outline" onClick={exportSelectedExcel} disabled={excelBusy || (selectedIds.size === 0 && scroll.total === 0)}>
             <Icon><path d="M12 4v10" /><path d="m8 10 4 4 4-4" /><path d="M5 19h14" /></Icon>
             {excelBusy ? 'Building Excel...' : 'Export Excel'}
           </button>
@@ -1028,7 +1116,7 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
           {dateFilter && dateFilter !== 'all' ? (
             <button type="button" className="orders-chip" onClick={() => applyFilters({ date: 'all' })}>
               Date: {dateFilter === 'custom'
-                ? `${fromDate || 'Start'}${fromTime ? ' ' + fromTime : ''} → ${toDate || 'End'}${toTime ? ' ' + toTime : ''}`
+                ? `${fromDate || 'Start'} → ${toDate || 'End'}`
                 : DATE_FILTERS.find((item) => item.key === dateFilter)?.label || dateFilter} ×
             </button>
           ) : null}
@@ -1047,8 +1135,12 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
               <option key={status} value={status}>{TARGET_LABEL[status]}</option>
             ))}
           </select>
-          <button type="button" className="dash-outline" onClick={exportSelectedPdf} disabled={selectedIds.size === 0 || pdfBusy || Boolean(docBusy)}>{pdfBusy ? 'Building Labels...' : 'Thermal Labels (PDF)'}</button>
+          <button type="button" className="dash-outline" onClick={exportManifestPdf} disabled={(selectedIds.size === 0 && scroll.total === 0) || manifestBusy || pdfBusy || Boolean(docBusy)}>{manifestBusy ? 'Building PDF...' : 'Manifest PDF'}</button>
+          <button type="button" className="dash-outline" onClick={exportSelectedPdf} disabled={selectedIds.size === 0 || pdfBusy || manifestBusy || Boolean(docBusy)}>{pdfBusy ? 'Building Labels...' : 'Thermal Labels (PDF)'}</button>
           <button type="button" className="dash-outline" onClick={() => downloadOzonDocument('product')} disabled={selectedIds.size === 0 || Boolean(docBusy)}>{docBusy === 'product' ? 'Downloading...' : 'Ozon product list'}</button>
+          <button type="button" className="dash-outline" onClick={() => syncWithOzon({ silent: false, modeOverride: 'historical' })} disabled={refreshing} title="Fetch historical orders from Awaiting Shipping">
+            {refreshing ? 'Syncing...' : 'Fetch Historical'}
+          </button>
           <button type="button" className={`dash-outline orders-refresh${refreshing ? ' is-busy' : ''}`} onClick={handleRefresh} disabled={refreshing}>
             <Icon><path d="M20 12a8 8 0 1 1-2.2-5.5" /><path d="M20 4v5h-5" /></Icon>
             {refreshing ? 'Refreshing...' : 'Refresh'}
@@ -1331,20 +1423,24 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
       </div>
 
       {scroll.total > 0 ? (
-        <ListPager
-          label="Order pages"
-          page={scroll.currentPage}
-          pageCount={scroll.pageCount}
-          start={scroll.rangeStart}
-          end={scroll.rangeEnd}
-          total={scroll.total}
-          pageSize={UI_BATCH}
-          noun={scroll.total === 1 ? 'order' : 'orders'}
-          onPage={scroll.goToPage}
-        />
+        <div className="orders-see-more" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 4px', gap: '12px' }}>
+          <span style={{ fontSize: '13px', color: '#5A7572', fontWeight: 500 }}>
+            Showing {visibleOrders.length.toLocaleString('en-US')} of {scroll.total.toLocaleString('en-US')} {scroll.total === 1 ? 'order' : 'orders'}
+          </span>
+          {scroll.hasMore ? (
+            <button
+              type="button"
+              className="dash-outline"
+              onClick={scroll.revealNext}
+              disabled={scroll.loading}
+            >
+              {scroll.loading ? 'Loading...' : 'See More'}
+            </button>
+          ) : null}
+        </div>
       ) : null}
 
-      <OrderDrawer order={selected} onClose={() => setSelected(null)} />
+      <OrderDrawer order={selected} onClose={() => setSelected(null)} onSaveOrderPdf={saveSingleOrderPdf} savingOrderPdf={savingOrderPdf} />
       {statusChange && (
         <div style={{ position:'fixed', inset:0, background:'rgba(15,23,42,0.45)', zIndex:120, display:'flex', alignItems:'center', justifyContent:'center', padding:'24px' }}>
           <div style={{ width:'min(440px, 100%)', background:'#fff', borderRadius:'12px', padding:'20px', boxShadow:'0 16px 40px rgba(0,0,0,0.18)' }}>

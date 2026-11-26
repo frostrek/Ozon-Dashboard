@@ -875,7 +875,6 @@ export default function ProductsClient({
             <ActionIcon name="sync" />
             {syncing ? 'Syncing...' : 'Sync from Ozon'}
           </button>
-          <a className="dash-outline" href="/api/products/import/template"><ActionIcon name="down" />Download template</a>
           <button type="button" className="dash-outline" onClick={() => { setNotice(''); setUploading(true); }}><ActionIcon name="up" />Upload spreadsheet</button>
           <button type="button" className="dash-primary" onClick={() => { setNotice(''); setVariantParent(null); setAdding(true); }}><ActionIcon name="plus" />Add product</button>
         </div>

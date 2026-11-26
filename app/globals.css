@@ -10532,9 +10532,9 @@ form.catalog-filters.scraped-filters input:focus {
 .pipe-start.pipe-single-row {
   display: flex !important;
   align-items: flex-end !important;
-  gap: 14px !important;
+  gap: 12px 14px !important;
   padding: 4px 0 !important;
-  flex-wrap: nowrap !important;
+  flex-wrap: wrap !important;
 }
 
 .pipe-start.pipe-single-row .pipe-account-field {
@@ -10563,20 +10563,35 @@ form.catalog-filters.scraped-filters input:focus {
   align-items: center !important;
   gap: 4px !important;
   height: 40px !important;
+  flex-wrap: wrap !important;
 }
 
 .pipe-start.pipe-single-row .pipe-date-field {
-  flex: 1 1 140px !important;
-  min-width: 135px !important;
+  flex: 0 1 auto !important;
+  min-width: 0 !important;
   margin: 0 !important;
 }
 
 .pipe-start.pipe-single-row .pipe-date-field input[type="date"] {
-  width: 100% !important;
+  width: auto !important;
+  min-width: 136px !important;
   height: 40px !important;
   min-height: 40px !important;
-  padding: 0 12px !important;
+  padding: 0 10px !important;
   font-size: 13.5px !important;
+  box-sizing: border-box !important;
+}
+
+.pipe-start.pipe-single-row .pipe-date-field input[type="time"],
+.pipe-start.pipe-single-row .pipe-date-field select {
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 0 10px !important;
+  font-size: 13.5px !important;
+  border: 1px solid #CBD5E1 !important;
+  border-radius: 10px !important;
+  background: #FFFFFF !important;
+  color: #0F172A !important;
   box-sizing: border-box !important;
 }
 
@@ -10584,7 +10599,7 @@ form.catalog-filters.scraped-filters input:focus {
   display: flex !important;
   align-items: flex-end !important;
   flex-shrink: 0 !important;
-  margin-left: 6px !important;
+  margin-left: auto !important;
 }
 
 .pipe-action-inline .pipe-start-btn,

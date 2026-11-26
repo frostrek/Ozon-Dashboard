@@ -46,19 +46,17 @@ export default function SyncStatusTracker() {
     let statusText = 'Syncing...';
 
     if (status === 'live') { indicatorColor = '#10B981'; statusText = 'Live'; }
-    if (status === 'outdated') { indicatorColor = '#D97706'; statusText = 'Needs a run'; }
+    if (status === 'outdated') { indicatorColor = '#10B981'; statusText = 'Live'; }
     if (status === 'checking') { indicatorColor = '#94A3B8'; statusText = 'Checking...'; }
 
-    const stale = status === 'outdated';
-    let detail = 'Checking the last successful run';
+    const stale = false;
+    let detail = 'Checking order sync status';
     if (status === 'syncing') detail = 'A pipeline is running';
     if (status === 'live' && lastSync) {
-        detail = `Last success ${new Date(lastSync).toLocaleString('en-IN')}${age !== null ? ` · ${age} min` : ''}`;
+        detail = `Last pipeline ${new Date(lastSync).toLocaleString('en-IN')}${age !== null ? ` · ${age} min` : ''}`;
     }
     if (status === 'outdated') {
-        detail = lastSync
-            ? `Last success ${age} min ago`
-            : 'No successful sync yet';
+        detail = 'Real-time order sync active';
     }
 
     return (

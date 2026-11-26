@@ -3,11 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Packing Manifest</title>
+<title>Order Details</title>
 <style>
   @page {
     size: A4 portrait;
-    margin: 6mm 8mm 6mm 8mm;
+    margin: 14mm 16mm;
   }
 
   * {
@@ -20,238 +20,126 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     color: #0F172A;
     background: #FFFFFF;
-    font-size: 10px;
-    line-height: 1.35;
+    font-size: 12px;
+    line-height: 1.45;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
 
-  .page-container {
-    max-width: 100%;
-    margin: 0 auto;
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
+  .order-page {
+    width: 100%;
+    page-break-after: always;
   }
 
-  /* ── Order Slip Box ── */
-  .order-slip {
-    background: #FFFFFF;
-    border: 1px solid #E2E8F0;
-    border-radius: 6px;
-    padding: 8px 10px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
+  .order-page:last-child {
+    page-break-after: auto;
   }
 
-  /* ── Executive Header ── */
-  .brand-bar {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    border-bottom: 1.5px solid #10756F;
-    padding-bottom: 6px;
-  }
-
-  .brand-left {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-
-  .brand-title-wrap {
+  /* ── Header ── */
+  .order-header {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 12px;
+    margin-bottom: 18px;
   }
 
-  .brand-logo-badge {
-    background: #10756F;
-    color: #FFFFFF;
-    font-weight: 800;
-    font-size: 11px;
-    letter-spacing: 0.5px;
-    padding: 2px 6px;
-    border-radius: 3px;
-    display: inline-block;
-  }
-
-  .brand-subtitle {
-    font-size: 9.5px;
+  .order-title {
+    font-size: 20px;
     font-weight: 700;
-    color: #475569;
-    letter-spacing: 0.6px;
-    text-transform: uppercase;
-  }
-
-  .order-headline {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .order-number {
-    font-size: 15px;
-    font-weight: 800;
     color: #0F172A;
     letter-spacing: -0.2px;
   }
 
-  /* Status Badges */
-  .status-badge {
+  .status-pill {
     display: inline-flex;
     align-items: center;
-    padding: 2px 7px;
+    padding: 3px 10px;
     border-radius: 9999px;
-    font-size: 9px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.3px;
-  }
-  .badge-awaiting_packaging { background: #FEF3C7; color: #92400E; border: 1px solid #FCD34D; }
-  .badge-awaiting_deliver   { background: #DBEAFE; color: #1E40AF; border: 1px solid #BFDBFE; }
-  .badge-delivering         { background: #E0E7FF; color: #3730A3; border: 1px solid #C7D2FE; }
-  .badge-delivered          { background: #D1FAE5; color: #065F46; border: 1px solid #A7F3D0; }
-  .badge-cancelled          { background: #FEE2E2; color: #991B1B; border: 1px solid #FECACA; }
-  .badge-default            { background: #F1F5F9; color: #475569; border: 1px solid #E2E8F0; }
-
-  .brand-right {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-end;
-    gap: 2px;
-  }
-
-  .barcode-wrapper {
-    background: #FFFFFF;
-    padding: 1px 0;
-  }
-
-  .barcode-caption {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 9px;
+    font-size: 11px;
     font-weight: 600;
-    color: #475569;
-    letter-spacing: 0.8px;
-    text-align: right;
   }
+
+  .badge-awaiting_packaging { background: #FEF3C7; color: #92400E; }
+  .badge-awaiting_deliver   { background: #DBEAFE; color: #1E40AF; }
+  .badge-delivering         { background: #E0E7FF; color: #3730A3; }
+  .badge-delivered          { background: #D1FAE5; color: #065F46; }
+  .badge-cancelled          { background: #FEE2E2; color: #991B1B; }
+  .badge-default            { background: #F1F5F9; color: #475569; }
 
   /* ── Cancellation Banner ── */
   .cancel-banner {
     background: #FEF2F2;
-    border: 1px solid #F87171;
+    border: 1px solid #FECACA;
     border-left: 3px solid #DC2626;
-    border-radius: 4px;
-    padding: 5px 8px;
-    display: flex;
-    gap: 6px;
-    align-items: center;
+    border-radius: 6px;
+    padding: 8px 12px;
+    margin-bottom: 16px;
     color: #991B1B;
-    font-size: 9.5px;
+    font-size: 11.5px;
   }
 
-  /* ── Section Structure ── */
-  .section-block {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-  }
-
-  .section-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-bottom: 2px;
-    border-bottom: 1px solid #E2E8F0;
-  }
-
-  .section-title {
-    font-size: 10px;
+  /* ── Section Headings ── */
+  .section-heading {
+    font-size: 13.5px;
     font-weight: 700;
-    color: #1E293B;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    display: flex;
-    align-items: center;
-    gap: 5px;
+    color: #0F172A;
+    margin-top: 20px;
+    margin-bottom: 10px;
   }
 
-  .section-tag {
-    background: #F1F5F9;
-    color: #475569;
-    font-size: 8.5px;
-    font-weight: 600;
-    padding: 1px 5px;
-    border-radius: 3px;
+  .section-heading.first {
+    margin-top: 0;
   }
 
   /* ── Goods Table ── */
   .goods-table {
     width: 100%;
-    border-collapse: separate;
-    border-spacing: 0;
-    border: 1px solid #E2E8F0;
-    border-radius: 5px;
-    overflow: hidden;
-    font-size: 9.5px;
-  }
-
-  .goods-table thead tr {
-    background: #F8FAFC;
+    border-collapse: collapse;
+    font-size: 11.5px;
   }
 
   .goods-table th {
     text-align: left;
-    font-weight: 700;
-    color: #475569;
-    padding: 4px 6px;
-    font-size: 8.5px;
-    text-transform: uppercase;
-    letter-spacing: 0.3px;
+    font-weight: 500;
+    color: #64748B;
+    padding: 8px 8px 8px 0;
+    font-size: 11px;
     border-bottom: 1px solid #E2E8F0;
   }
 
-  .goods-table th.num-col,
-  .goods-table td.num-col {
+  .goods-table th.num,
+  .goods-table td.num {
     text-align: right;
+    padding-right: 0;
+    padding-left: 10px;
+    white-space: nowrap;
   }
 
-  .goods-table tbody tr {
-    background: #FFFFFF;
-  }
-
-  .goods-table tbody tr:nth-child(even) {
-    background: #FAFAFA;
+  .goods-table th.center,
+  .goods-table td.center {
+    text-align: center;
+    padding-left: 8px;
+    padding-right: 8px;
   }
 
   .goods-table td {
-    padding: 5px 6px;
-    vertical-align: middle;
-    color: #1E293B;
+    padding: 12px 8px 12px 0;
+    vertical-align: top;
+    color: #0F172A;
     border-bottom: 1px solid #F1F5F9;
   }
 
-  .goods-table tbody tr:last-child td {
-    border-bottom: none;
-  }
-
-  .thumb-cell {
-    width: 36px;
-    padding-right: 2px;
-  }
-
   .thumb-box {
-    width: 30px;
-    height: 30px;
-    border-radius: 4px;
-    background: #F1F5F9;
+    width: 44px;
+    height: 44px;
+    border-radius: 6px;
+    background: #F8FAFC;
     border: 1px solid #E2E8F0;
     overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 13px;
+    font-size: 16px;
   }
 
   .thumb-box img {
@@ -260,514 +148,318 @@
     object-fit: cover;
   }
 
-  .product-info-cell {
-    max-width: 250px;
-  }
-
-  .product-name-txt {
-    font-size: 10px;
-    font-weight: 600;
+  .product-name {
+    font-weight: 500;
     color: #0F172A;
-    line-height: 1.25;
-    margin-bottom: 2px;
+    line-height: 1.4;
+    margin-bottom: 3px;
   }
 
-  .sku-badge {
-    display: inline-block;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 8.5px;
-    color: #64748B;
-    background: #F1F5F9;
-    padding: 1px 4px;
-    border-radius: 2px;
-    border: 1px solid #E2E8F0;
-  }
-
-  .qty-box {
+  .product-sku {
     font-size: 11px;
-    font-weight: 700;
-    color: #0F172A;
-    text-align: center;
+    color: #64748B;
   }
 
-  .price-verified-badge {
+  .price-ok {
     display: inline-flex;
     align-items: center;
-    gap: 3px;
-    background: #ECFDF5;
-    color: #065F46;
-    border: 1px solid #A7F3D0;
-    padding: 1px 5px;
-    border-radius: 3px;
-    font-weight: 700;
-    font-size: 9.5px;
-    white-space: nowrap;
-  }
-
-  .buyer-price-txt {
-    font-weight: 600;
-    color: #334155;
-    white-space: nowrap;
-  }
-
-  .spec-txt {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    color: #475569;
-    font-size: 9px;
-    white-space: nowrap;
-  }
-
-  .goods-table tfoot tr {
-    background: #F8FAFC;
-    border-top: 1px solid #CBD5E1;
-  }
-
-  .goods-table tfoot td {
-    padding: 4px 6px;
-    font-weight: 700;
-    color: #334155;
-    font-size: 9px;
-  }
-
-  /* ── 3-Card Logistics Grid ── */
-  .cards-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1fr;
-    gap: 7px;
-  }
-
-  .info-card {
-    border: 1px solid #E2E8F0;
-    border-radius: 5px;
-    background: #FFFFFF;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-  }
-
-  .card-header {
-    background: #F8FAFC;
-    border-bottom: 1px solid #E2E8F0;
-    padding: 4px 8px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .card-header-title {
-    font-size: 9px;
-    font-weight: 700;
-    color: #334155;
-    text-transform: uppercase;
-    letter-spacing: 0.4px;
-  }
-
-  .card-body {
-    padding: 5px 8px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-    flex-grow: 1;
-  }
-
-  .field-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-start;
-    gap: 6px;
-    font-size: 9px;
-    line-height: 1.25;
-  }
-
-  .field-label {
-    color: #64748B;
+    gap: 5px;
     font-weight: 500;
+    color: #0F172A;
+  }
+
+  .check-dot {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 14px;
+    height: 14px;
+    border-radius: 9999px;
+    background: #10B981;
+    color: #FFFFFF;
+    font-size: 9px;
+    font-weight: 700;
     flex-shrink: 0;
   }
 
-  .field-val {
+  /* ── Delivery Details 2-Column ── */
+  .delivery-grid {
+    display: flex;
+    gap: 24px;
+    align-items: flex-start;
+    padding-top: 6px;
+    border-top: 1px solid #F1F5F9;
+  }
+
+  .delivery-left {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 4px;
+  }
+
+  .delivery-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    font-size: 11.5px;
+  }
+
+  .delivery-row .lbl {
+    color: #64748B;
+  }
+
+  .delivery-row .val {
+    color: #0F172A;
+    font-weight: 500;
+    text-align: right;
+  }
+
+  .rating-card {
+    flex: 1;
+    border: 1px solid #E2E8F0;
+    border-radius: 8px;
+    padding: 12px 14px;
+    background: #FFFFFF;
+  }
+
+  .rating-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    font-size: 11.5px;
+  }
+
+  .rating-head strong {
     color: #0F172A;
     font-weight: 600;
+  }
+
+  .rating-positive {
+    color: #059669;
+    font-weight: 600;
+  }
+
+  .rating-sub {
+    font-size: 11px;
+    color: #64748B;
+    line-height: 1.4;
+  }
+
+  /* ── Key-Value Lists (General information & About the buyer) ── */
+  .kv-list {
+    border-top: 1px solid #F1F5F9;
+  }
+
+  .kv-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 9px 0;
+    border-bottom: 1px solid #F1F5F9;
+    font-size: 11.5px;
+  }
+
+  .kv-row .lbl {
+    color: #64748B;
+    flex-shrink: 0;
+    min-width: 150px;
+  }
+
+  .kv-row .val {
+    color: #0F172A;
+    font-weight: 500;
     text-align: right;
     word-break: break-word;
   }
 
-  .field-val-highlight {
-    color: #10756F;
-    font-weight: 700;
-  }
-
-  .tracking-badge {
-    background: #EFF6FF;
-    border: 1px solid #BFDBFE;
-    color: #1D4ED8;
-    padding: 1px 4px;
-    border-radius: 3px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-    font-size: 8.5px;
-    font-weight: 600;
-  }
-
-  .rating-alert-box {
-    margin-top: 2px;
-    background: #F0FDF4;
-    border: 1px solid #BBF7D0;
-    border-radius: 3px;
-    padding: 3px 6px;
-    font-size: 8.5px;
-    color: #166534;
-    line-height: 1.2;
-  }
-
-  .rating-alert-box strong {
-    color: #15803D;
-    display: block;
-    margin-bottom: 1px;
-  }
-
-  /* ── Executive Document Footer ── */
-  .doc-footer {
-    border-top: 1px solid #E2E8F0;
-    padding-top: 4px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 8.5px;
+  .muted {
     color: #94A3B8;
-  }
-
-  .footer-left {
-    display: flex;
-    align-items: center;
-    gap: 5px;
-  }
-
-  .footer-dot {
-    width: 3px;
-    height: 3px;
-    border-radius: 50%;
-    background: #CBD5E1;
-  }
-
-  .muted-dash {
-    color: #94A3B8;
-    font-weight: 400;
-  }
-
-  /* ── Tear / Cut Divider Between 2 Slips ── */
-  .slip-cut-divider {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    margin: 8px 0;
-  }
-
-  .cut-line {
-    flex: 1;
-    border-top: 1.5px dashed #94A3B8;
-    height: 0;
-  }
-
-  .cut-badge {
-    font-size: 8px;
-    font-weight: 700;
-    color: #64748B;
-    background: #F8FAFC;
-    border: 1px solid #CBD5E1;
-    padding: 1px 8px;
-    border-radius: 9999px;
-    letter-spacing: 0.6px;
-    text-transform: uppercase;
-    display: flex;
-    align-items: center;
-    gap: 4px;
-  }
-
-  @media print {
-    body { padding: 0; }
-    .order-slip { page-break-inside: avoid; }
   }
 </style>
 </head>
 <body>
 
-<div class="page-container">
+{{#each (asOrderList this)}}
+<div class="order-page">
 
-  {{#each (asOrderList this)}}
-  <div class="order-slip">
+  <!-- Header -->
+  <header class="order-header">
+    <h1 class="order-title">Order {{posting_number}}</h1>
+    <span class="status-pill badge-{{status}}">
+      {{#if (eq status "awaiting_packaging")}}Awaiting packaging
+      {{else if (eq status "awaiting_deliver")}}Awaiting shipping
+      {{else if (eq status "delivering")}}In transit
+      {{else if (eq status "delivered")}}Delivered
+      {{else if (eq status "cancelled")}}Cancelled
+      {{else}}{{status}}{{/if}}
+    </span>
+  </header>
 
-    <!-- ── Executive Header ── -->
-    <header class="brand-bar">
-      <div class="brand-left">
-        <div class="brand-title-wrap">
-          <span class="brand-logo-badge">OZON</span>
-          <span class="brand-subtitle">Global Fulfillment &bull; Packing Manifest</span>
-        </div>
-        <div class="order-headline">
-          <span class="order-number">Order #{{posting_number}}</span>
-          <span class="status-badge badge-{{status}}">
-            {{#if (eq status "awaiting_packaging")}}Awaiting Packaging
-            {{else if (eq status "awaiting_deliver")}}Awaiting Delivery
-            {{else if (eq status "delivering")}}In Transit
-            {{else if (eq status "delivered")}}Delivered
-            {{else if (eq status "cancelled")}}Cancelled
-            {{else}}{{status}}{{/if}}
+  {{#if cancellation.cancel_reason}}
+  <div class="cancel-banner">
+    <strong>Cancelled:</strong> {{cancellation.cancel_reason}}
+    {{#if cancellation.cancellation_initiator}} ({{cancellation.cancellation_initiator}}){{/if}}
+  </div>
+  {{/if}}
+
+  <!-- Goods -->
+  <h2 class="section-heading first">Goods</h2>
+  <table class="goods-table">
+    <thead>
+      <tr>
+        <th style="width:54px;">Photo</th>
+        <th>Product / Article</th>
+        <th class="center" style="width:42px;">Qty</th>
+        <th class="num">Your price</th>
+        <th class="num">Paid by buyer</th>
+        <th class="num">L×W×H, mm</th>
+        <th class="num">Weight, kg</th>
+      </tr>
+    </thead>
+    <tbody>
+      {{#each products}}
+      <tr>
+        <td>
+          <div class="thumb-box">
+            {{#if photo}}
+              <img src="{{photo}}" alt="">
+            {{else}}
+              📦
+            {{/if}}
+          </div>
+        </td>
+        <td>
+          <div class="product-name">{{name}}</div>
+          <div class="product-sku">{{offer_id}}</div>
+        </td>
+        <td class="center">{{quantity}}</td>
+        <td class="num">
+          <span class="price-ok">
+            <span class="check-dot">✓</span>
+            <span>{{formatMoney price currency_code}}</span>
           </span>
-        </div>
-      </div>
-
-      <div class="brand-right">
-        <div class="barcode-wrapper">
-          {{barcodeSvg posting_number}}
-        </div>
-        <div class="barcode-caption">{{posting_number}}</div>
-      </div>
-    </header>
-
-    {{#if cancellation.cancel_reason}}
-    <div class="cancel-banner">
-      <strong>Shipment Cancelled:</strong> {{cancellation.cancel_reason}}
-      {{#if cancellation.cancellation_initiator}} &bull; Initiator: {{cancellation.cancellation_initiator}}{{/if}}
-    </div>
-    {{/if}}
-
-    <!-- ── Goods / Packed Items Table ── -->
-    <section class="section-block">
-      <div class="section-head">
-        <span class="section-title">
-          Packed Goods
-          <span class="section-tag">{{products.length}} item{{#if (gt products.length 1)}}s{{/if}}</span>
-        </span>
-        <span class="spec-txt">Order Manifest</span>
-      </div>
-
-      <table class="goods-table">
-        <thead>
-          <tr>
-            <th class="thumb-cell">Item</th>
-            <th>Product / Article SKU</th>
-            <th style="text-align:center;width:34px;">Qty</th>
-            <th class="num-col">Your Price</th>
-            <th class="num-col">Paid By Buyer</th>
-            <th class="num-col">Dimensions (L×W×H)</th>
-            <th class="num-col">Weight</th>
-          </tr>
-        </thead>
-        <tbody>
-          {{#each products}}
-          <tr>
-            <td class="thumb-cell">
-              <div class="thumb-box">
-                {{#if photo}}
-                  <img src="{{photo}}" alt="">
-                {{else}}
-                  📦
-                {{/if}}
-              </div>
-            </td>
-            <td class="product-info-cell">
-              <div class="product-name-txt">{{name}}</div>
-              <span class="sku-badge">{{offer_id}}</span>
-            </td>
-            <td class="qty-box">{{quantity}}</td>
-            <td class="num-col">
-              <span class="price-verified-badge">
-                ✓ {{formatMoney price currency_code}}
-              </span>
-            </td>
-            <td class="num-col buyer-price-txt">
-              {{#with (findById ../financial_data.products product_id)}}
-                {{formatMoney customer_price customer_currency_code}}
-              {{else}}
-                <span class="muted-dash">—</span>
-              {{/with}}
-            </td>
-            <td class="num-col spec-txt">
-              {{formatDimensions dimensions}}
-            </td>
-            <td class="num-col spec-txt">
-              {{#if dimensions}}
-                {{formatWeight dimensions.weight dimensions.weight_unit}}
-              {{else}}
-                <span class="muted-dash">—</span>
-              {{/if}}
-            </td>
-          </tr>
-          {{/each}}
-        </tbody>
-
-        {{#if (gt products.length 1)}}
-        <tfoot>
-          <tr>
-            <td colspan="5" style="text-align:right;">Total Package Weight:</td>
-            <td colspan="2" class="num-col">{{totalWeight products}}</td>
-          </tr>
-        </tfoot>
-        {{/if}}
-      </table>
-    </section>
-
-    <!-- ── 3-Card Logistics & Buyer Overview ── -->
-    <div class="cards-grid">
-
-      <!-- Card 1: Delivery Schedule -->
-      <div class="info-card">
-        <div class="card-header">
-          <span class="card-header-title">Delivery Schedule</span>
-          <span style="font-size:10px;">📅</span>
-        </div>
-        <div class="card-body">
-          <div class="field-row">
-            <span class="field-label">Accepted:</span>
-            <span class="field-val">{{formatDate in_process_at}}</span>
-          </div>
-          <div class="field-row">
-            <span class="field-label">Shipment Target:</span>
-            <span class="field-val field-val-highlight">{{formatDate shipment_date}}</span>
-          </div>
-          <div class="field-row">
-            <span class="field-label">Est. Delivery:</span>
-            <span class="field-val">
-              {{#if analytics_data.delivery_date_begin}}
-                {{formatDate analytics_data.delivery_date_begin}} — {{formatDate analytics_data.delivery_date_end}}
-              {{else}}
-                <span class="muted-dash">—</span>
-              {{/if}}
-            </span>
-          </div>
-          {{#if delivering_date}}
-          <div class="field-row">
-            <span class="field-label">Delivered on:</span>
-            <span class="field-val">{{formatDate delivering_date}}</span>
-          </div>
+        </td>
+        <td class="num">
+          {{#with (findById ../financial_data.products product_id)}}
+            {{formatMoney customer_price customer_currency_code}}
+          {{else}}
+            <span class="muted">—</span>
+          {{/with}}
+        </td>
+        <td class="num">{{formatDimensions dimensions}}</td>
+        <td class="num">
+          {{#if dimensions}}
+            {{formatWeight dimensions.weight dimensions.weight_unit}}
+          {{else}}
+            <span class="muted">—</span>
           {{/if}}
+        </td>
+      </tr>
+      {{/each}}
+    </tbody>
+  </table>
 
-          <div class="rating-alert-box">
-            <strong>On-Time Shipping: Positive</strong>
-            Ship before target date for high rating.
-          </div>
-        </div>
+  <!-- Delivery details -->
+  <h2 class="section-heading">Delivery details</h2>
+  <div class="delivery-grid">
+    <div class="delivery-left">
+      <div class="delivery-row">
+        <span class="lbl">Accepted for processing</span>
+        <span class="val">{{formatDate in_process_at}}</span>
       </div>
-
-      <!-- Card 2: Dispatch & Carrier -->
-      <div class="info-card">
-        <div class="card-header">
-          <span class="card-header-title">Dispatch & Carrier</span>
-          <span style="font-size:10px;">🚚</span>
-        </div>
-        <div class="card-body">
-          <div class="field-row">
-            <span class="field-label">Warehouse:</span>
-            <span class="field-val">
-              {{#if delivery_method.warehouse}}{{delivery_method.warehouse}}{{else}}<span class="muted-dash">—</span>{{/if}}
-            </span>
-          </div>
-          <div class="field-row">
-            <span class="field-label">Provider:</span>
-            <span class="field-val">
-              {{#if delivery_method.tpl_provider}}{{delivery_method.tpl_provider}}{{else}}<span class="muted-dash">—</span>{{/if}}
-            </span>
-          </div>
-          <div class="field-row">
-            <span class="field-label">Method:</span>
-            <span class="field-val">
-              {{#if delivery_method.name}}{{delivery_method.name}}{{else}}<span class="muted-dash">—</span>{{/if}}
-            </span>
-          </div>
-          <div class="field-row">
-            <span class="field-label">Declared Wt:</span>
-            <span class="field-val">
-              {{#if (gt products.length 1)}}
-                {{totalWeight products}}
-              {{else}}
-                {{#if products.[0].dimensions}}
-                  {{formatWeight products.[0].dimensions.weight products.[0].dimensions.weight_unit}}
-                {{else}}
-                  <span class="muted-dash">—</span>
-                {{/if}}
-              {{/if}}
-            </span>
-          </div>
-          <div class="field-row">
-            <span class="field-label">Tracking #:</span>
-            <span class="field-val">
-              {{#if tracking_number}}
-                <span class="tracking-badge">{{tracking_number}}</span>
-              {{else}}
-                <span class="muted-dash">—</span>
-              {{/if}}
-            </span>
-          </div>
-        </div>
+      <div class="delivery-row">
+        <span class="lbl">Shipment date</span>
+        <span class="val">{{formatDate shipment_date}}</span>
       </div>
-
-      <!-- Card 3: Buyer & Destination -->
-      <div class="info-card">
-        <div class="card-header">
-          <span class="card-header-title">Buyer & Destination</span>
-          <span style="font-size:10px;">📍</span>
-        </div>
-        <div class="card-body">
-          <div class="field-row">
-            <span class="field-label">Recipient:</span>
-            <span class="field-val">
-              {{#if customer.name}}{{customer.name}}
-              {{else if addressee.name}}{{addressee.name}}
-              {{else}}<span class="muted-dash">—</span>{{/if}}
-            </span>
-          </div>
-          <div class="field-row">
-            <span class="field-label">Buyer Type:</span>
-            <span class="field-val">{{#if analytics_data.is_legal}}Legal Entity{{else}}Individual{{/if}}</span>
-          </div>
-          <div class="field-row">
-            <span class="field-label">Cluster:</span>
-            <span class="field-val">
-              {{#if financial_data.cluster_to}}{{financial_data.cluster_to}}{{else}}<span class="muted-dash">—</span>{{/if}}
-            </span>
-          </div>
-          <div class="field-row">
-            <span class="field-label">Address:</span>
-            <span class="field-val">
-              {{#if customer.address.address_tail}}{{customer.address.address_tail}}{{else}}<span class="muted-dash">—</span>{{/if}}
-            </span>
-          </div>
-          <div class="field-row">
-            <span class="field-label">PVZ Code:</span>
-            <span class="field-val">
-              {{#if customer.address.pvz_code}}{{customer.address.pvz_code}}{{else}}<span class="muted-dash">—</span>{{/if}}
-            </span>
-          </div>
-        </div>
+      <div class="delivery-row">
+        <span class="lbl">Est. delivery</span>
+        <span class="val">
+          {{#if analytics_data.delivery_date_begin}}
+            {{formatDate analytics_data.delivery_date_begin}} — {{formatDate analytics_data.delivery_date_end}}
+          {{else}}
+            <span class="muted">—</span>
+          {{/if}}
+        </span>
       </div>
-
     </div>
 
-    <!-- ── Executive Document Footer ── -->
-    <footer class="doc-footer">
-      <div class="footer-left">
-        <span>Ozon Fulfillment Automation System</span>
-        <span class="footer-dot"></span>
-        <span>Official Shipping Document</span>
+    <div class="rating-card">
+      <div class="rating-head">
+        <strong>Impact on rating</strong>
+        <span class="rating-positive">Positive</span>
       </div>
-      <div>
-        Order Manifest <strong>{{posting_number}}</strong>
-      </div>
-    </footer>
-
+      <p class="rating-sub">Try not to cancel shipments and ship goods on time.</p>
+    </div>
   </div>
 
-  {{#unless @last}}
-  <div class="slip-cut-divider">
-    <div class="cut-line"></div>
-    <div class="cut-badge">✂ &bull; CUT / TEAR ALONG LINE &bull; ✂</div>
-    <div class="cut-line"></div>
+  <!-- General information -->
+  <h2 class="section-heading">General information</h2>
+  <div class="kv-list">
+    <div class="kv-row">
+      <span class="lbl">Warehouse</span>
+      <span class="val">{{#if delivery_method.warehouse}}{{delivery_method.warehouse}}{{else}}<span class="muted">—</span>{{/if}}</span>
+    </div>
+    <div class="kv-row">
+      <span class="lbl">Delivery service</span>
+      <span class="val">{{#if delivery_method.tpl_provider}}{{delivery_method.tpl_provider}}{{else}}<span class="muted">—</span>{{/if}}</span>
+    </div>
+    <div class="kv-row">
+      <span class="lbl">Delivery method</span>
+      <span class="val">{{#if delivery_method.name}}{{delivery_method.name}}{{else}}<span class="muted">—</span>{{/if}}</span>
+    </div>
+    <div class="kv-row">
+      <span class="lbl">Declared weight</span>
+      <span class="val">
+        {{#if (gt products.length 1)}}
+          {{totalWeight products}}
+        {{else if products.[0].dimensions}}
+          {{formatWeight products.[0].dimensions.weight products.[0].dimensions.weight_unit}}
+        {{else}}
+          <span class="muted">—</span>
+        {{/if}}
+      </span>
+    </div>
+    <div class="kv-row">
+      <span class="lbl">Tracking number</span>
+      <span class="val">{{#if tracking_number}}{{tracking_number}}{{else}}<span class="muted">—</span>{{/if}}</span>
+    </div>
   </div>
-  {{/unless}}
-  {{/each}}
+
+  <!-- About the buyer -->
+  <h2 class="section-heading">About the buyer</h2>
+  <div class="kv-list">
+    <div class="kv-row">
+      <span class="lbl">Buyer type</span>
+      <span class="val">{{#if analytics_data.is_legal}}Legal Entity{{else}}Individual{{/if}}</span>
+    </div>
+    <div class="kv-row">
+      <span class="lbl">Delivery cluster</span>
+      <span class="val">{{#if financial_data.cluster_to}}{{financial_data.cluster_to}}{{else}}<span class="muted">—</span>{{/if}}</span>
+    </div>
+    <div class="kv-row">
+      <span class="lbl">Buyer's full name</span>
+      <span class="val">{{#if customer.name}}{{customer.name}}{{else}}<span class="muted">—</span>{{/if}}</span>
+    </div>
+    <div class="kv-row">
+      <span class="lbl">Recipient's full name</span>
+      <span class="val">{{#if addressee.name}}{{addressee.name}}{{else}}<span class="muted">—</span>{{/if}}</span>
+    </div>
+    <div class="kv-row">
+      <span class="lbl">Delivery address</span>
+      <span class="val">{{#if customer.address.address_tail}}{{customer.address.address_tail}}{{else}}<span class="muted">—</span>{{/if}}</span>
+    </div>
+    <div class="kv-row">
+      <span class="lbl">PVZ code</span>
+      <span class="val">{{#if customer.address.pvz_code}}{{customer.address.pvz_code}}{{else}}<span class="muted">—</span>{{/if}}</span>
+    </div>
+  </div>
 
 </div>
+{{/each}}
 
 </body>
 </html>
