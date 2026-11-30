@@ -553,20 +553,34 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
   const [savingOrderPdf, setSavingOrderPdf] = useState(false);
   const syncInFlightRef = useRef(false);
 
+  function syncDateRange() {
+    if (dateFilter === 'custom' && (fromDate || toDate)) {
+      return { from: fromDate || '', to: toDate || '' };
+    }
+    if (dateFilter === 'yesterday') {
+      const nowIst = new Date(Date.now() + 330 * 60 * 1000);
+      const yest = new Date(nowIst.getTime() - 24 * 60 * 60 * 1000);
+      const day = yest.toISOString().slice(0, 10);
+      return { from: day, to: day };
+    }
+    return { from: '', to: '' };
+  }
+
   async function syncWithOzon({ silent = false, modeOverride } = {}) {
     if (syncInFlightRef.current) return;
     syncInFlightRef.current = true;
     if (!silent) setRefreshing(true);
     try {
       const mode = modeOverride || (statusFilter === 'AWAITING_DELIVERY' ? 'historical' : 'current');
+      const { from, to } = syncDateRange();
       const res = await fetch('/api/orders/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           accountId: accountFilter || 'all',
           mode,
-          from: dateFilter === 'custom' ? fromDate : '',
-          to: dateFilter === 'custom' ? toDate : '',
+          from,
+          to,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -592,7 +606,7 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
       syncWithOzon({ silent: true });
     }, 45000);
     return () => clearInterval(timer);
-  }, [accountFilter, statusFilter]);
+  }, [accountFilter, statusFilter, dateFilter, fromDate, toDate]);
 
   async function handleRefresh() {
     if (refreshing) return;
