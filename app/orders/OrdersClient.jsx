@@ -1129,15 +1129,37 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
           <span className="orders-selected">
             {selectedIds.size} selected
           </span>
-          <select defaultValue="" aria-label="Change selected orders on Ozon" disabled={statusBusy || selectedIds.size === 0} onChange={(event) => { const value = event.target.value; event.target.value = ''; openStatusChange([...selectedIds], value); }}>
-            <option value="">{statusBusy ? 'Updating...' : 'Change on Ozon'}</option>
-            {['awaiting_deliver', 'delivering', 'delivered', 'cancelled'].map((status) => (
-              <option key={status} value={status}>{TARGET_LABEL[status]}</option>
-            ))}
-          </select>
-          <button type="button" className="dash-outline" onClick={exportManifestPdf} disabled={(selectedIds.size === 0 && scroll.total === 0) || manifestBusy || pdfBusy || Boolean(docBusy)}>{manifestBusy ? 'Building PDF...' : 'Manifest PDF'}</button>
-          <button type="button" className="dash-outline" onClick={exportSelectedPdf} disabled={selectedIds.size === 0 || pdfBusy || manifestBusy || Boolean(docBusy)}>{pdfBusy ? 'Building Labels...' : 'Thermal Labels (PDF)'}</button>
-          <button type="button" className="dash-outline" onClick={() => downloadOzonDocument('product')} disabled={selectedIds.size === 0 || Boolean(docBusy)}>{docBusy === 'product' ? 'Downloading...' : 'Ozon product list'}</button>
+          {(() => {
+            const selectedPackableIds = visibleOrders
+              .filter((order) => selectedIds.has(order.id) && order.status === 'AWAITING_PACKAGING')
+              .map((order) => order.id);
+            const selectedLabelable = visibleOrders.some((order) => selectedIds.has(order.id) && waitingForPickup(order));
+            return (
+              <>
+                <button type="button" className="dash-outline" onClick={() => downloadOzonDocument('product')} disabled={selectedIds.size === 0 || Boolean(docBusy)}>{docBusy === 'product' ? 'Downloading...' : 'Ozon product list'}</button>
+                <button type="button" className="dash-outline" onClick={exportManifestPdf} disabled={(selectedIds.size === 0 && scroll.total === 0) || manifestBusy || pdfBusy || Boolean(docBusy)}>{manifestBusy ? 'Building PDF...' : 'Manifest PDF'}</button>
+                {selectedPackableIds.length > 0 ? (
+                  <button
+                    type="button"
+                    className="dash-primary"
+                    disabled={statusBusy}
+                    onClick={() => openStatusChange(selectedPackableIds, 'awaiting_deliver')}
+                  >
+                    {statusBusy ? 'Moving...' : `Move to Awaiting Shipping (${selectedPackableIds.length})`}
+                  </button>
+                ) : null}
+                {(statusFilter === 'AWAITING_DELIVERY' || selectedLabelable) ? (
+                  <button type="button" className="dash-outline" onClick={exportSelectedPdf} disabled={!selectedLabelable || pdfBusy || manifestBusy || Boolean(docBusy)}>{pdfBusy ? 'Building Labels...' : 'Thermal Labels (PDF)'}</button>
+                ) : null}
+                <select defaultValue="" aria-label="Change selected orders on Ozon" disabled={statusBusy || selectedIds.size === 0} onChange={(event) => { const value = event.target.value; event.target.value = ''; openStatusChange([...selectedIds], value); }}>
+                  <option value="">{statusBusy ? 'Updating...' : 'Change on Ozon'}</option>
+                  {['awaiting_deliver', 'delivering', 'delivered', 'cancelled'].map((status) => (
+                    <option key={status} value={status}>{TARGET_LABEL[status]}</option>
+                  ))}
+                </select>
+              </>
+            );
+          })()}
           <button type="button" className="dash-outline" onClick={() => syncWithOzon({ silent: false, modeOverride: 'historical' })} disabled={refreshing} title="Fetch historical orders from Awaiting Shipping">
             {refreshing ? 'Syncing...' : 'Fetch Historical'}
           </button>
@@ -1356,24 +1378,26 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
 
                   <td className="orders-actions" onClick={(event) => event.stopPropagation()}>
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 5 }}>
-                      {/* Suggestion 1: One-Click Print Label */}
-                      <button
-                        type="button"
-                        className="orders-row-print-btn"
-                        title="Print 4×6 Thermal Label (New Tab)"
-                        disabled={printingRowId === order.id}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          printSingleOrderLabel(order.id);
-                        }}
-                      >
-                        <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                          <polyline points="6 9 6 2 18 2 18 9" />
-                          <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
-                          <rect x="6" y="14" width="12" height="8" />
-                        </svg>
-                        <span>{printingRowId === order.id ? '...' : 'Print'}</span>
-                      </button>
+                      {/* One-Click Print Label (only after order is moved to Awaiting Delivery / Awaiting Shipping) */}
+                      {waitingForPickup(order) && (
+                        <button
+                          type="button"
+                          className="orders-row-print-btn"
+                          title="Print 4×6 Thermal Label (New Tab)"
+                          disabled={printingRowId === order.id}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            printSingleOrderLabel(order.id);
+                          }}
+                        >
+                          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                            <polyline points="6 9 6 2 18 2 18 9" />
+                            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                            <rect x="6" y="14" width="12" height="8" />
+                          </svg>
+                          <span>{printingRowId === order.id ? '...' : 'Print'}</span>
+                        </button>
+                      )}
 
                       {/* Suggestion 3: Single-Click Quick Status Movement */}
                       {order.status === 'AWAITING_PACKAGING' && (
