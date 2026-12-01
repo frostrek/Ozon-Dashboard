@@ -5,12 +5,33 @@ on:
     branches: [main]
   workflow_dispatch:
 
+concurrency:
+  group: deploy-oracle
+  cancel-in-progress: true
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
-      - name: Deploy over SSH
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Install, Generate Prisma & Build on GitHub Runner
+        run: |
+          npm ci
+          npx prisma generate
+          npm run build
+
+      - name: Sync Build & Restart on Oracle VM
         env:
           SSH_KEY: ${{ secrets.ORACLE_SSH_KEY }}
           HOST: ${{ secrets.ORACLE_HOST }}
@@ -20,17 +41,18 @@ jobs:
             echo "Missing ORACLE_SSH_KEY, ORACLE_HOST, or ORACLE_USER secret. Skipping deploy."
             exit 0
           fi
+          LOCK_CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null | grep -E '^package(-lock)?\.json$' || true)
           mkdir -p ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/oracle_key
           chmod 600 ~/.ssh/oracle_key
           ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts
-          ssh -i ~/.ssh/oracle_key -o StrictHostKeyChecking=yes "$USER@$HOST" << 'EOF'
-            set -e
-            export PATH="$HOME/.bun/bin:$PATH"
-            cd ~/Ozon-Dashboard
-            git pull origin main
-            npm ci
-            npx prisma generate
-            NODE_OPTIONS="--max-old-space-size=1536" npm run build
-            pm2 restart ozon-dashboard
-          EOF
+
+          ssh -i ~/.ssh/oracle_key -o StrictHostKeyChecking=yes "$USER@$HOST" "cd ~/Ozon-Dashboard && git pull origin main"
+
+          if [ -n "$LOCK_CHANGED" ]; then
+            ssh -i ~/.ssh/oracle_key -o StrictHostKeyChecking=yes "$USER@$HOST" "cd ~/Ozon-Dashboard && npm ci --omit=dev && npx prisma generate"
+          fi
+
+          rsync -az --delete -e "ssh -i ~/.ssh/oracle_key -o StrictHostKeyChecking=yes" .next/ "$USER@$HOST:~/Ozon-Dashboard/.next/"
+
+          ssh -i ~/.ssh/oracle_key -o StrictHostKeyChecking=yes "$USER@$HOST" "pm2 restart ozon-dashboard"
