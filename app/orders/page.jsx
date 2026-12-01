@@ -9,7 +9,7 @@ export const dynamic = 'force-dynamic';
 export default async function OrdersPage({ searchParams }) {
   const statusFilter = searchParams?.status || 'ALL';
   const accountFilter = searchParams?.account || 'all';
-  const dateFilter = searchParams?.date || 'all';
+  const dateFilter = searchParams?.date || 'today';
   const fromFilter = searchParams?.from || '';
   const toFilter = searchParams?.to || '';
   const searchFilter = searchParams?.q || '';

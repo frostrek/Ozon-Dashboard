@@ -471,7 +471,7 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
   const [statusNote, setStatusNote] = useState('');
   const [statusFilter, setStatusFilter] = useState(currentStatus || 'ALL');
   const [accountFilter, setAccountFilter] = useState(currentAccount || 'all');
-  const [dateFilter, setDateFilter] = useState(currentDate || 'all');
+  const [dateFilter, setDateFilter] = useState(currentDate || 'today');
   const [fromDate, setFromDate] = useState(currentFrom || '');
   const [toDate, setToDate] = useState(currentTo || '');
   const [tempFromDate, setTempFromDate] = useState(currentFrom || '');
@@ -585,8 +585,11 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
       });
       const data = await res.json().catch(() => ({}));
       if (res.ok) {
-        if (!silent && typeof data.synced === 'number') {
-          setStatusNote(`✓ Synced ${data.synced} order${data.synced === 1 ? '' : 's'} from Ozon (${mode === 'historical' ? 'Awaiting Shipping' : 'Awaiting Packaging'}).`);
+        if (Array.isArray(data.errors) && data.errors.length > 0) {
+          setPdfError(data.errors.join(' | '));
+        } else if (!silent && typeof data.synced === 'number') {
+          setPdfError('');
+          setStatusNote(`✓ Synced ${data.synced} order${data.synced === 1 ? '' : 's'} from Ozon (${mode === 'historical' ? 'Awaiting Shipping' : 'Today'}).`);
         }
         await scroll.refresh();
       } else if (!silent) {
@@ -604,9 +607,9 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
     syncWithOzon({ silent: true });
     const timer = setInterval(() => {
       syncWithOzon({ silent: true });
-    }, 45000);
+    }, 60000);
     return () => clearInterval(timer);
-  }, [accountFilter, statusFilter, dateFilter, fromDate, toDate]);
+  }, [accountFilter, dateFilter, fromDate, toDate]);
 
   async function handleRefresh() {
     if (refreshing) return;
@@ -697,7 +700,7 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
     replaceQuery('/orders', {
       status: statusFilter === 'ALL' ? '' : statusFilter,
       account: accountFilter === 'all' ? '' : accountFilter,
-      date: dateFilter === 'all' ? '' : dateFilter,
+      date: dateFilter === 'today' ? '' : dateFilter,
       from: dateFilter === 'custom' ? fromDate : '',
       to: dateFilter === 'custom' ? toDate : '',
       q: searchFilter,

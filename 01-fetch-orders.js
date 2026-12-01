@@ -97,7 +97,7 @@ export async function fetchOrders(runDir, logger) {
     let seen = 0;
     let page = 0;
     let cursor = "";
-    const PAGE_SIZE = 1000;
+    const PAGE_SIZE = 100;
 
     logger.info(`📦 Fetching orders (status=${STATUS})...`);
 
