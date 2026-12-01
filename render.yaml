@@ -18,7 +18,8 @@ services:
       - key: NODE_VERSION
         value: "20"
       - key: NODE_OPTIONS
-        value: --max-old-space-size=4096
+        # Keep heap below 512MB container limit on Free/Starter (use 1536 if upgraded to Standard 2GB)
+        value: --max-old-space-size=384
       - key: DATABASE_URL
         sync: false
       - key: MONGODB_URI

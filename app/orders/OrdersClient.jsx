@@ -629,9 +629,13 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
         to: dateFilter === 'custom' ? (toDate || '') : '',
         q: searchFilter || '',
       });
-      const response = await fetch(`/api/orders?${params}`, { cache: 'no-store' });
+      let response = await fetch(`/api/orders?${params}`, { cache: 'no-store' });
+      if (response.status >= 502 && response.status <= 504) {
+        await new Promise((r) => setTimeout(r, 1200));
+        response = await fetch(`/api/orders?${params}`, { cache: 'no-store' });
+      }
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || 'Orders could not be loaded.');
+      if (!response.ok) throw new Error(data.error || `Orders could not be loaded (HTTP ${response.status}).`);
       if (data.statusCounts) setCounts(data.statusCounts);
       return { items: data.orders || [], total: Number(data.filteredCount) || 0 };
     },
