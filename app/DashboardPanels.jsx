@@ -57,7 +57,7 @@ export default function DashboardPanels({ accounts, series, recent, todayMoney, 
                 <th>Pickup</th>
                 <th>On the way</th>
                 <th>Delivered</th>
-                <th>Last pipeline</th>
+                <th>Total orders</th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -75,16 +75,15 @@ export default function DashboardPanels({ accounts, series, recent, todayMoney, 
                         {account.active ? 'Active' : 'Inactive'}
                       </span>
                     </td>
-                    <td><Link className={`dash-count ${account.counts.AWAITING_PACKAGING === 0 ? 'dash-count-zero' : ''}`} href={`/orders?account=${account.id}&status=AWAITING_PACKAGING`}>{account.counts.AWAITING_PACKAGING}</Link></td>
-                    <td><Link className={`dash-count dash-count-blue ${account.counts.AWAITING_DELIVERY === 0 ? 'dash-count-zero' : ''}`} href={`/orders?account=${account.id}&status=AWAITING_DELIVERY`}>{account.counts.AWAITING_DELIVERY}</Link></td>
-                    <td><Link className={`dash-count dash-count-violet ${account.counts.IN_TRANSIT === 0 ? 'dash-count-zero' : ''}`} href={`/orders?account=${account.id}&status=IN_TRANSIT`}>{account.counts.IN_TRANSIT}</Link></td>
-                    <td><Link className={`dash-count dash-count-green ${account.counts.DELIVERED === 0 ? 'dash-count-zero' : ''}`} href={`/orders?account=${account.id}&status=DELIVERED`}>{account.counts.DELIVERED}</Link></td>
+                    <td><Link className={`dash-count ${account.counts.AWAITING_PACKAGING === 0 ? 'dash-count-zero' : ''}`} href={`/orders?account=${account.id}&status=AWAITING_PACKAGING`}>{account.counts.AWAITING_PACKAGING.toLocaleString('en-US')}</Link></td>
+                    <td><Link className={`dash-count dash-count-blue ${account.counts.AWAITING_DELIVERY === 0 ? 'dash-count-zero' : ''}`} href={`/orders?account=${account.id}&status=AWAITING_DELIVERY`}>{account.counts.AWAITING_DELIVERY.toLocaleString('en-US')}</Link></td>
+                    <td><Link className={`dash-count dash-count-violet ${account.counts.IN_TRANSIT === 0 ? 'dash-count-zero' : ''}`} href={`/orders?account=${account.id}&status=IN_TRANSIT`}>{account.counts.IN_TRANSIT.toLocaleString('en-US')}</Link></td>
+                    <td><Link className={`dash-count dash-count-green ${account.counts.DELIVERED === 0 ? 'dash-count-zero' : ''}`} href={`/orders?account=${account.id}&status=DELIVERED`}>{account.counts.DELIVERED.toLocaleString('en-US')}</Link></td>
                     <td>
-                      <span className={runClass(account.runStatus)}>{account.runText}</span>
+                      <span className="dash-count">{account.savedOrders.toLocaleString('en-US')}</span>
                     </td>
                     <td>
                       <div className="dash-row-actions">
-                        <Link className="dash-btn-primary" href={`/pipeline?accountId=${account.id}`}>Run pipeline</Link>
                         <Link className="dash-btn-secondary" href={`/orders?account=${account.id}`}>View orders</Link>
                       </div>
                     </td>

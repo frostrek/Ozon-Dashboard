@@ -147,38 +147,44 @@ function formatMoney(amounts) {
   }).join(' · ');
 }
 
-function dayKey(date) {
-  const value = new Date(date);
-  const month = String(value.getMonth() + 1).padStart(2, '0');
-  const day = String(value.getDate()).padStart(2, '0');
-  return `${value.getFullYear()}-${month}-${day}`;
+const IST_OFFSET_MS = 330 * 60 * 1000;
+
+function istDayKey(date) {
+  const ist = new Date(new Date(date).getTime() + IST_OFFSET_MS);
+  const month = String(ist.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(ist.getUTCDate()).padStart(2, '0');
+  return `${ist.getUTCFullYear()}-${month}-${day}`;
 }
 
-function runLabel(run) {
-  if (!run) return 'No run yet';
-  const when = new Date(run.start_time).toLocaleString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-  if (run.status === 'success') return `Finished · ${when}`;
-  if (run.status === 'running') return 'In progress';
-  if (run.status === 'cancelled') return `Stopped · ${when}`;
-  return `Did not finish · ${when}`;
+function istStartOfDay(offsetDays = 0) {
+  const nowIst = new Date(Date.now() + IST_OFFSET_MS);
+  const utcMidnight = Date.UTC(nowIst.getUTCFullYear(), nowIst.getUTCMonth(), nowIst.getUTCDate() - offsetDays, 0, 0, 0, 0);
+  return new Date(utcMidnight - IST_OFFSET_MS);
 }
 
 // Sparkline helper removed - clean KPI card design
 
 async function getDashboardData() {
-  return withCache('dashboard:page:v3', 30, async () => {
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-    const month = new Date(today);
-    month.setDate(month.getDate() - 30);
+  return withCache('dashboard:page:v4', 30, async () => {
+    const today = istStartOfDay(0);
+    const month = istStartOfDay(30);
 
-    const [accounts, orders, runs] = await Promise.all([
+    const [accounts, groupedCounts, monthOrders, recentRows] = await Promise.all([
       prisma.account.findMany({ orderBy: { name: 'asc' } }),
+      prisma.order.groupBy({
+        by: ['account_id', 'status'],
+        _count: { _all: true },
+      }),
+      prisma.order.findMany({
+        where: { created_at: { gte: month } },
+        select: {
+          account_id: true,
+          created_at: true,
+          original_price: true,
+          original_currency: true,
+          status: true,
+        },
+      }),
       prisma.order.findMany({
         select: {
           id: true,
@@ -189,20 +195,10 @@ async function getDashboardData() {
           original_currency: true,
           status: true,
         },
-        orderBy: { created_at: 'desc' },
-        take: 3000,
-      }),
-      prisma.pipelineRun.findMany({
-        orderBy: { start_time: 'desc' },
-        select: { account_id: true, status: true, start_time: true },
-        take: 100,
+        orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
+        take: 8,
       }),
     ]);
-
-    const lastRunByAccount = new Map();
-    for (const run of runs) {
-      if (run.account_id && !lastRunByAccount.has(run.account_id)) lastRunByAccount.set(run.account_id, run);
-    }
 
     const accountNames = new Map(accounts.map((account) => [account.id, account.name]));
     const buckets = new Map(accounts.map((account) => [account.id, {
@@ -212,14 +208,30 @@ async function getDashboardData() {
     }]));
     const totals = { AWAITING_PACKAGING: 0, AWAITING_DELIVERY: 0, IN_TRANSIT: 0, DELIVERED: 0 };
     const globalMoney = { today: {}, month: {} };
+    let totalSavedAll = 0;
+
+    for (const row of groupedCounts) {
+      const count = Number(row._count?._all ?? row._count ?? 0);
+      totalSavedAll += count;
+      if (totals[row.status] !== undefined) {
+        totals[row.status] += count;
+      }
+      const bucket = buckets.get(row.account_id);
+      if (bucket) {
+        bucket.savedOrders += count;
+        if (bucket.counts[row.status] !== undefined) {
+          bucket.counts[row.status] += count;
+        }
+      }
+    }
 
     const series = [];
     for (let offset = 13; offset >= 0; offset -= 1) {
-      const date = new Date(today);
-      date.setDate(date.getDate() - offset);
+      const date = istStartOfDay(offset);
+      const istDate = new Date(date.getTime() + IST_OFFSET_MS);
       series.push({
-        key: dayKey(date),
-        label: date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }),
+        key: istDayKey(date),
+        label: istDate.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }),
         pack: 0,
         pickup: 0,
         transit: 0,
@@ -234,38 +246,27 @@ async function getDashboardData() {
       DELIVERED: 'delivered',
     };
 
-    for (const order of orders) {
-      if (totals[order.status] !== undefined) {
-        totals[order.status] += 1;
-      }
+    for (const order of monthOrders) {
       const created = new Date(order.created_at);
       if (created >= today) {
         addMoney(globalMoney.today, order.original_currency, order.original_price);
       }
-      if (created >= month) {
-        addMoney(globalMoney.month, order.original_currency, order.original_price);
-      }
+      addMoney(globalMoney.month, order.original_currency, order.original_price);
+
       const field = fieldFor[order.status];
-      const slot = seriesIndex.get(dayKey(created));
+      const slot = seriesIndex.get(istDayKey(created));
       if (field && slot != null) series[slot][field] += 1;
 
       const bucket = buckets.get(order.account_id);
       if (!bucket) continue;
-      bucket.savedOrders += 1;
-      if (bucket.counts[order.status] !== undefined) {
-        bucket.counts[order.status] += 1;
-      }
       if (created >= today) {
         addMoney(bucket.money.today, order.original_currency, order.original_price);
       }
-      if (created >= month) {
-        addMoney(bucket.money.month, order.original_currency, order.original_price);
-      }
+      addMoney(bucket.money.month, order.original_currency, order.original_price);
     }
 
     const accountRows = accounts.map((account) => {
       const bucket = buckets.get(account.id);
-      const lastRun = lastRunByAccount.get(account.id) || null;
       return {
         id: account.id,
         name: account.name,
@@ -274,12 +275,10 @@ async function getDashboardData() {
         savedOrders: bucket.savedOrders,
         todayMoney: formatMoney(bucket.money.today),
         monthMoney: formatMoney(bucket.money.month),
-        runText: runLabel(lastRun),
-        runStatus: lastRun?.status || '',
       };
     });
 
-    const recent = orders.slice(0, 8).map((order) => ({
+    const recent = recentRows.map((order) => ({
       id: order.id,
       posting: order.posting_number,
       account: accountNames.get(order.account_id) || '—',
@@ -290,6 +289,7 @@ async function getDashboardData() {
         month: 'short',
         hour: '2-digit',
         minute: '2-digit',
+        timeZone: 'Asia/Kolkata',
       }),
       amount: formatMoney(
         typeof order.original_price === 'number'
@@ -298,7 +298,7 @@ async function getDashboardData() {
       ),
     }));
 
-    const totalSaved = accountRows.reduce((sum, account) => sum + account.savedOrders, 0);
+    const totalSaved = totalSavedAll;
     const totalReady = totals.AWAITING_PACKAGING;
     const hasSeries = series.some((point) => point.pack || point.pickup || point.transit || point.delivered);
 
