@@ -41,12 +41,12 @@ async function ozonJson(url, body, headers) {
 async function collectPages(url, headers, bodyFor) {
   const items = [];
   let token = '';
-  for (let page = 0; page < 60; page += 1) {
+  for (let page = 0; page < 1000; page += 1) {
     const data = await ozonJson(url, bodyFor(token), headers);
     const batch = itemsOf(data);
     items.push(...batch);
     const next = nextToken(data);
-    if (!next || next === token || batch.length < pageSize) break;
+    if (!next || next === token || batch.length === 0) break;
     token = next;
   }
   return items;
@@ -64,7 +64,6 @@ function mapProduct(info, archived, stock) {
   const available = Math.max(0, present - reserved);
   let status = 'ACTIVE';
   if (archived || info.is_archived || info.is_autoarchived) status = 'ARCHIVED';
-  else if (stock && available <= 0 && fbo <= 0) status = 'OUT_OF_STOCK';
   else if (info.statuses?.moderate_status && info.statuses.moderate_status !== 'approved') status = 'ERROR';
 
   const images = [];
@@ -157,13 +156,35 @@ async function saveProducts(account, products) {
 
 async function fetchForAccount(account, onProgress) {
   const headers = { 'Client-Id': account.client_id, 'Api-Key': account.api_key };
-  const listed = await collectPages(
-    'https://api-seller.ozon.ru/v3/product/list',
-    headers,
-    (lastId) => ({ filter: { visibility: 'ALL' }, last_id: lastId, limit: pageSize }),
-  );
-  const archived = new Map(listed.map((item) => [String(item.product_id), Boolean(item.archived)]));
-  onProgress(`Found ${listed.length} products on Ozon. Reading details.`);
+  const [listedActive, listedArchived] = await Promise.all([
+    collectPages(
+      'https://api-seller.ozon.ru/v3/product/list',
+      headers,
+      (lastId) => ({ filter: { visibility: 'ALL' }, last_id: lastId, limit: pageSize }),
+    ),
+    collectPages(
+      'https://api-seller.ozon.ru/v3/product/list',
+      headers,
+      (lastId) => ({ filter: { visibility: 'ARCHIVED' }, last_id: lastId, limit: pageSize }),
+    ),
+  ]);
+
+  const archived = new Map();
+  const byId = new Map();
+  for (const item of listedActive) {
+    if (!item?.product_id) continue;
+    const key = String(item.product_id);
+    byId.set(key, item);
+    archived.set(key, Boolean(item.archived));
+  }
+  for (const item of listedArchived) {
+    if (!item?.product_id) continue;
+    const key = String(item.product_id);
+    if (!byId.has(key)) byId.set(key, item);
+    archived.set(key, true);
+  }
+  const listed = [...byId.values()];
+  onProgress(`Found ${listed.length} products on Ozon (${listedArchived.length} archived). Reading details.`);
 
   const ids = listed.map((item) => item.product_id).filter(Boolean);
   const infoItems = [];
