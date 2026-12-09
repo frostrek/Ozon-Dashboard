@@ -427,6 +427,9 @@ model OrderStatusHistory {
   status     String
   changed_at DateTime @default(now())
   order      Order    @relation(fields: [order_id], references: [id], onDelete: Cascade)
+
+  @@index([status, changed_at(sort: Desc)])
+  @@index([changed_at(sort: Desc)])
 }
 
 model Report {

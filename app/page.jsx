@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { prisma } from '../lib/prisma';
 import DashboardPanels from './DashboardPanels';
+import NotificationBell from './components/NotificationBell';
 import { withCache } from '../lib/cache/upstash';
 
 export const dynamic = 'force-dynamic';
@@ -341,6 +342,7 @@ export default async function Dashboard() {
           <span className="dash-date">
             {new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}
           </span>
+          <NotificationBell />
         </div>
       </header>
 

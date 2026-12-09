@@ -32,7 +32,6 @@ const NAV_SECTIONS = [
       {
         href: '/orders',
         label: 'Orders',
-        hasBadge: true,
         icon: (
           <NavIcon>
             <path d="M6 6h15l-1.5 9h-12z" />
@@ -105,16 +104,11 @@ function linkActive(pathname, href, exact = false) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-// In-memory timestamp to prevent redundant API calls on fast navigation
-let lastCountsFetchTime = 0;
-let cachedPendingCount = null;
-
 export default function AppSidebar() {
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [pendingOrdersCount, setPendingOrdersCount] = useState(cachedPendingCount);
   const [loggingOut, setLoggingOut] = useState(false);
   const [navigatingHref, setNavigatingHref] = useState(null);
 
@@ -126,36 +120,6 @@ export default function AppSidebar() {
         setCollapsed(true);
       }
     } catch {}
-  }, []);
-
-  // Fetch pending orders count for dynamic badge (polled every 60s, decoupled from route changes)
-  useEffect(() => {
-    let unmounted = false;
-    async function loadCounts() {
-      const now = Date.now();
-      // Skip if fetched less than 25 seconds ago
-      if (cachedPendingCount !== null && now - lastCountsFetchTime < 25000) {
-        if (!unmounted) setPendingOrdersCount(cachedPendingCount);
-        return;
-      }
-      try {
-        const res = await fetch('/api/orders/counts', { cache: 'no-store' });
-        if (!res.ok) return;
-        const data = await res.json().catch(() => ({}));
-        if (!unmounted && data?.pending !== undefined) {
-          lastCountsFetchTime = Date.now();
-          cachedPendingCount = data.pending;
-          setPendingOrdersCount(data.pending);
-        }
-      } catch {}
-    }
-    loadCounts();
-    // Refresh count every 60s without re-triggering on pathname changes
-    const timer = setInterval(loadCounts, 60000);
-    return () => {
-      unmounted = true;
-      clearInterval(timer);
-    };
   }, []);
 
   // Keyboard shortcut Ctrl+B or Cmd+B to toggle collapse
@@ -227,7 +191,6 @@ export default function AppSidebar() {
             {section.items.map((item) => {
               const active = linkActive(pathname, item.href, item.exact);
               const isNavigating = navigatingHref === item.href && !active;
-              const showBadge = item.hasBadge && pendingOrdersCount > 0;
 
               return (
                 <Link
@@ -237,7 +200,7 @@ export default function AppSidebar() {
                   className="nav-link"
                   data-active={active ? 'true' : 'false'}
                   data-navigating={isNavigating ? 'true' : undefined}
-                  title={collapsed && !isMobile ? `${item.label}${showBadge ? ` (${pendingOrdersCount})` : ''}` : undefined}
+                  title={collapsed && !isMobile ? item.label : undefined}
                   onClick={() => {
                     setMobileOpen(false);
                     if (pathname !== item.href) {
@@ -249,9 +212,6 @@ export default function AppSidebar() {
                 >
                   <span className="nav-icon-wrap">
                     {item.icon}
-                    {collapsed && !isMobile && showBadge && (
-                      <span className="nav-badge-dot" title={`${pendingOrdersCount} pending orders`} />
-                    )}
                   </span>
 
                   {(!collapsed || isMobile) && (
@@ -263,10 +223,6 @@ export default function AppSidebar() {
                           title="Opening..."
                           aria-label="Opening..."
                         />
-                      ) : showBadge ? (
-                        <span className="nav-badge" title={`${pendingOrdersCount} orders ready for packaging/delivery`}>
-                          {pendingOrdersCount}
-                        </span>
                       ) : null}
                     </>
                   )}

@@ -12683,3 +12683,250 @@ input[type="checkbox"]:disabled {
   min-height: 0;
   position: absolute;
 }
+
+/* ─── REAL-TIME NOTIFICATION BELL ────────────────────────────────────────── */
+.notif-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.notif-bell-btn {
+  position: relative;
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border: 1px solid #D8E6E4;
+  background: #FFFFFF;
+  color: #10756F;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.notif-bell-btn:hover,
+.notif-bell-btn.is-open {
+  background: #F0FDFB;
+  border-color: #10756F;
+  box-shadow: 0 2px 8px rgba(16, 117, 111, 0.12);
+}
+
+.notif-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #F59E0B;
+  color: #FFFFFF;
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  border: 2px solid #FFFFFF;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+}
+
+.notif-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 380px;
+  max-width: calc(100vw - 32px);
+  background: #FFFFFF;
+  border: 1px solid #D8E6E4;
+  border-radius: 14px;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, 0.16);
+  z-index: 120;
+  overflow: hidden;
+}
+
+.notif-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 14px;
+  border-bottom: 1px solid #EDF3F2;
+  background: #F8FBFA;
+}
+
+.notif-head-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  color: #0F2E2B;
+}
+
+.notif-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  color: #64748B;
+  background: #F1F5F9;
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+.notif-live-pill.is-live {
+  color: #047857;
+  background: #ECFDF5;
+}
+
+.notif-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.notif-mark-read {
+  border: none;
+  background: transparent;
+  color: #10756F;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 4px;
+}
+
+.notif-mark-read:hover {
+  text-decoration: underline;
+}
+
+.notif-tabs {
+  display: flex;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid #EDF3F2;
+  background: #FFFFFF;
+}
+
+.notif-tabs button {
+  border: 1px solid #E2ECEA;
+  background: #F8FBFA;
+  color: #475569;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.notif-tabs button.is-on {
+  background: #10756F;
+  border-color: #10756F;
+  color: #FFFFFF;
+}
+
+.notif-list {
+  max-height: 380px;
+  overflow-y: auto;
+}
+
+.notif-empty {
+  padding: 28px 16px;
+  text-align: center;
+  font-size: 12.5px;
+  color: #64748B;
+}
+
+.notif-item {
+  width: 100%;
+  border: none;
+  border-bottom: 1px solid #F1F5F9;
+  background: #FFFFFF;
+  padding: 11px 14px;
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.notif-item:hover {
+  background: #F8FBFA;
+}
+
+.notif-item.is-unread {
+  background: #F0FDFB;
+}
+
+.notif-type-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-top: 5px;
+  flex-shrink: 0;
+}
+
+.notif-type-dot.is-new {
+  background: #F59E0B;
+}
+
+.notif-type-dot.is-ship {
+  background: #10756F;
+}
+
+.notif-item-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.notif-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.notif-item-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #0F2E2B;
+}
+
+.notif-item-time {
+  font-size: 11px;
+  color: #64748B;
+  white-space: nowrap;
+}
+
+.notif-item-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 3px;
+}
+
+.notif-posting {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #1E293B;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.notif-account {
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #0F766E;
+  background: #E6F7F5;
+  padding: 1px 6px;
+  border-radius: 999px;
+}
+
+.notif-item-product {
+  margin: 4px 0 0;
+  font-size: 11.5px;
+  color: #475569;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
