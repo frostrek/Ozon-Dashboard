@@ -42,6 +42,7 @@ jobs:
             exit 0
           fi
           LOCK_CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null | grep -E '^package(-lock)?\.json$' || true)
+          SCHEMA_CHANGED=$(git diff --name-only HEAD~1 HEAD 2>/dev/null | grep -E '^(prisma/schema\.prisma|\.github/workflows/deploy-oracle\.yml)$' || true)
           mkdir -p ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/oracle_key
           chmod 600 ~/.ssh/oracle_key
@@ -51,6 +52,8 @@ jobs:
 
           if [ -n "$LOCK_CHANGED" ]; then
             ssh -i ~/.ssh/oracle_key -o StrictHostKeyChecking=yes "$USER@$HOST" "cd ~/Ozon-Dashboard && npm ci --omit=dev && npx prisma generate"
+          elif [ -n "$SCHEMA_CHANGED" ]; then
+            ssh -i ~/.ssh/oracle_key -o StrictHostKeyChecking=yes "$USER@$HOST" "cd ~/Ozon-Dashboard && npx prisma generate"
           fi
 
           rsync -az --delete -e "ssh -i ~/.ssh/oracle_key -o StrictHostKeyChecking=yes" .next/ "$USER@$HOST:~/Ozon-Dashboard/.next/"
