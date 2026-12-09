@@ -39,33 +39,44 @@ export async function POST(request) {
 
   const updated = [];
   const failed = [];
-  for (const order of rows) {
-    let parsed = {};
-    try { parsed = JSON.parse(order.raw_json || '{}'); } catch { parsed = {}; }
-    const current = parsed.status || '';
-    const allowed = nextOzonStatuses(current, parsed.tpl_integration_type);
-    if (!allowed.includes(target)) {
-      failed.push({ id: order.id, postingNumber: order.posting_number, error: 'Ozon does not allow that status change for this order.' });
-      continue;
-    }
-    try {
-      const result = await changePostingStatus(order.account, { ...parsed, posting_number: order.posting_number }, target, {
-        reasonId: body.cancelReasonId,
-        message: body.cancelReasonMessage,
-      });
-      parsed.status = result.ozonStatus;
-      await prisma.order.update({
-        where: { id: order.id },
-        data: { status: result.status, raw_json: JSON.stringify(parsed) },
-      });
-      await prisma.orderStatusHistory.create({
-        data: { order_id: order.id, status: result.status },
-      });
-      updated.push({ id: order.id, status: result.status, ozonStatus: result.ozonStatus, postingNumber: order.posting_number });
-    } catch (error) {
-      failed.push({ id: order.id, postingNumber: order.posting_number, error: error.message || 'Ozon did not change this order.' });
-    }
-  }
+  const CONCURRENCY = 3;
+  const queue = [...rows];
+
+  await Promise.all(
+    Array.from({ length: Math.min(CONCURRENCY, queue.length) || 1 }, async () => {
+      while (queue.length) {
+        const order = queue.shift();
+        if (!order) break;
+        let parsed = {};
+        try { parsed = JSON.parse(order.raw_json || '{}'); } catch { parsed = {}; }
+        const current = parsed.status || '';
+        const allowed = nextOzonStatuses(current, parsed.tpl_integration_type);
+        if (!allowed.includes(target)) {
+          failed.push({ id: order.id, postingNumber: order.posting_number, error: 'Ozon does not allow that status change for this order.' });
+          continue;
+        }
+        try {
+          const result = await changePostingStatus(order.account, { ...parsed, posting_number: order.posting_number }, target, {
+            reasonId: body.cancelReasonId,
+            message: body.cancelReasonMessage,
+          });
+          parsed.status = result.ozonStatus;
+          await Promise.all([
+            prisma.order.update({
+              where: { id: order.id },
+              data: { status: result.status, raw_json: JSON.stringify(parsed) },
+            }),
+            prisma.orderStatusHistory.create({
+              data: { order_id: order.id, status: result.status },
+            }),
+          ]);
+          updated.push({ id: order.id, status: result.status, ozonStatus: result.ozonStatus, postingNumber: order.posting_number });
+        } catch (error) {
+          failed.push({ id: order.id, postingNumber: order.posting_number, error: error.message || 'Ozon did not change this order.' });
+        }
+      }
+    })
+  );
 
   if (updated.length > 0) bumpOrdersCache();
   return NextResponse.json({ updated, failed });
