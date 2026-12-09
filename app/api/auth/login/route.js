@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { COOKIE_NAME, SESSION_MAX_AGE, checkCredentials, createSessionToken } from '../../../../lib/auth';
 import { prisma } from '../../../../lib/prisma';
 import { verifyPassword } from '../../../../lib/password';
+import { recordAuditLog } from '../../../../lib/audit/recordAuditLog';
 
 export async function POST(request) {
   const body = await request.json().catch(() => ({}));
@@ -30,6 +31,16 @@ export async function POST(request) {
 
   const forwardedProto = request.headers.get('x-forwarded-proto') || '';
   const isHttps = forwardedProto.split(',')[0].trim() === 'https' || request.url.startsWith('https://');
+
+  await recordAuditLog({
+    actor: sessionUser
+      ? { uid: sessionUser.id, name: sessionUser.name, email: sessionUser.email, role: sessionUser.role }
+      : { uid: 'env-admin', name: 'Admin', email: process.env.DASHBOARD_USERNAME || 'admin', role: 'SUPER_ADMIN' },
+    request,
+    category: 'AUTH',
+    action: 'Signed in to dashboard',
+    summary: `${sessionUser ? sessionUser.name : 'Admin'} (${sessionUser ? sessionUser.email : (process.env.DASHBOARD_USERNAME || 'admin')}) signed in.`,
+  });
 
   const response = NextResponse.json({ success: true });
   response.cookies.set(COOKIE_NAME, await createSessionToken(sessionUser), {

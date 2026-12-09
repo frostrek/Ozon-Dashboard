@@ -4,6 +4,7 @@ import { prisma } from '../../../lib/prisma';
 import { listCatalogRuns } from '../../../lib/catalog/listRuns';
 import { startCatalogJob } from '../../../lib/catalog/spawnCatalogJob';
 import { requireApiSession, canAccessAccount } from '../../../lib/rbac';
+import { recordAuditLog } from '../../../lib/audit/recordAuditLog';
 
 export const dynamic = 'force-dynamic';
 
@@ -67,6 +68,15 @@ export async function POST(request) {
   const runId = randomBytes(8).toString('hex');
   try {
     startCatalogJob({ runId, account, job: { ...body, accountId: allAccounts ? 'all' : account.id, allAccounts } });
+    await recordAuditLog({
+      session,
+      request,
+      category: 'SCRAPING',
+      action: 'Started product scraping run',
+      summary: `Started scraping run (${body.keyword || body.asins?.slice(0, 3).join(', ') || 'Catalog'}) for ${allAccounts ? 'All Accounts' : account.name}.`,
+      accountName: allAccounts ? 'All Accounts' : account.name,
+      metadata: { runId, keyword: body.keyword || '', asinCount: Array.isArray(body.asins) ? body.asins.length : 0 },
+    });
   } catch (error) {
     return NextResponse.json({ error: error.message || 'The catalog run could not be started.' }, { status: error.status || 500 });
   }

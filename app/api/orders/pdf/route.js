@@ -5,6 +5,7 @@ import { renderOrdersToPdf } from '../../../../03-generate.js';
 import { translateBulk } from '../../../../lib/labels/utils/translate';
 import { renderThermalLabelsForOrders } from '../../../../lib/labels/thermalOrderService';
 import { requireApiSession, resolveAccountScope } from '../../../../lib/rbac';
+import { recordAuditLog, formatPostingSample } from '../../../../lib/audit/recordAuditLog';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -162,6 +163,15 @@ export async function POST(request) {
     if (format === 'manifest') {
       const translatedOrders = await translateOrdersForPdf(orders);
       const pdf = await renderOrdersToPdf(translatedOrders);
+      const postings = orders.map((o) => o.posting_number).filter(Boolean);
+      await recordAuditLog({
+        session,
+        request,
+        category: 'DOWNLOAD',
+        action: 'Downloaded Manifest PDF',
+        summary: `Downloaded Manifest PDF for ${orders.length} order${orders.length === 1 ? '' : 's'} (${formatPostingSample(postings)}).`,
+        metadata: { format: 'manifest', count: orders.length, postings: postings.slice(0, 20) },
+      });
       return new NextResponse(pdf, {
         headers: {
           'Content-Type': 'application/pdf',
@@ -173,6 +183,15 @@ export async function POST(request) {
 
     // Default: 4×6 Thermal Shipping Label (matching Image 2)
     const pdf = await renderThermalLabelsForOrders(orders);
+    const postings = orders.map((o) => o.posting_number).filter(Boolean);
+    await recordAuditLog({
+      session,
+      request,
+      category: 'DOWNLOAD',
+      action: 'Downloaded Thermal Labels PDF',
+      summary: `Downloaded Thermal Labels PDF for ${orders.length} order${orders.length === 1 ? '' : 's'} (${formatPostingSample(postings)}).`,
+      metadata: { format: 'thermal', count: orders.length, postings: postings.slice(0, 20) },
+    });
     return new NextResponse(pdf, {
       headers: {
         'Content-Type': 'application/pdf',

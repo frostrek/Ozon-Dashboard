@@ -4,6 +4,7 @@ import { nextOzonStatuses } from '../../../../lib/orders/statusMap';
 import { changePostingStatus, listCancelReasons } from '../../../../lib/ozon/changeOrderStatus';
 import { bumpOrdersCache } from '../../../../lib/orders/listOrders';
 import { requireApiSession, canAccessAccount } from '../../../../lib/rbac';
+import { recordAuditLog, formatPostingSample } from '../../../../lib/audit/recordAuditLog';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -83,6 +84,18 @@ export async function POST(request) {
     })
   );
 
-  if (updated.length > 0) bumpOrdersCache();
+  if (updated.length > 0) {
+    bumpOrdersCache();
+    const label = target === 'awaiting_deliver' ? 'Moved orders to Awaiting Shipping' : `Updated orders to ${target}`;
+    const postings = updated.map((u) => u.postingNumber);
+    await recordAuditLog({
+      session,
+      request,
+      category: 'ORDERS',
+      action: label,
+      summary: `${label} for ${updated.length} order${updated.length === 1 ? '' : 's'}: ${formatPostingSample(postings)}.`,
+      metadata: { target, updatedCount: updated.length, failedCount: failed.length, postings: postings.slice(0, 20) },
+    });
+  }
   return NextResponse.json({ updated, failed });
 }

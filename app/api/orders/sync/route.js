@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/prisma';
 import { syncOrdersFromOzon } from '../../../../lib/orders/syncOrders';
 import { requireApiSession, canAccessAccount } from '../../../../lib/rbac';
+import { recordAuditLog } from '../../../../lib/audit/recordAuditLog';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -63,6 +64,14 @@ export async function POST(request) {
       to: body.to || '',
       fromTime: body.fromTime || '',
       toTime: body.toTime || '',
+    });
+    await recordAuditLog({
+      session,
+      request,
+      category: 'ORDERS',
+      action: body.mode === 'historical' ? 'Fetched historical orders from Ozon' : 'Synced orders from Ozon',
+      summary: `${body.mode === 'historical' ? 'Historical order fetch' : 'Order sync'} (${targetAccountId === 'all' ? 'All allowed accounts' : targetAccountId}).`,
+      metadata: { mode: body.mode || 'current', accountId: targetAccountId },
     });
     return NextResponse.json(result);
   } catch (error) {

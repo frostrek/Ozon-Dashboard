@@ -7,6 +7,7 @@ import {
   renderProductListPdf,
 } from '../../../../lib/ozon/fbsDocuments';
 import { requireApiSession } from '../../../../lib/rbac';
+import { recordAuditLog, formatPostingSample } from '../../../../lib/audit/recordAuditLog';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -231,6 +232,16 @@ export async function POST(request) {
         }, { status: 400 });
       }
       const pdf = await mergePdfs(pdfs);
+      const accountNames = [...new Set(printable.map((o) => o.account?.name).filter(Boolean))].join(', ');
+      await recordAuditLog({
+        session,
+        request,
+        category: 'DOWNLOAD',
+        action: 'Downloaded Ozon Shipping Labels PDF',
+        summary: `Downloaded Ozon Shipping Labels PDF (${printed} label${printed === 1 ? '' : 's'}) for ${formatPostingSample(selectedPostings)}.`,
+        accountName: accountNames || null,
+        metadata: { kind: 'shipping', printed, requested: selectedPostings.length, postings: selectedPostings.slice(0, 20) },
+      });
       const headers = {
         'Content-Type': 'application/pdf',
         'Content-Disposition': 'attachment; filename="ozon-shipping-labels.pdf"',
@@ -284,6 +295,17 @@ export async function POST(request) {
     };
 
     const pdf = await renderProductListPdf(rowsForPdf, meta);
+    const postings = [...new Set(rowsForPdf.map((r) => r.postingNumber).filter(Boolean))];
+    const accountNames = [...new Set(orderList.map((o) => o.account?.name).filter(Boolean))].join(', ');
+    await recordAuditLog({
+      session,
+      request,
+      category: 'DOWNLOAD',
+      action: 'Downloaded Product List PDF',
+      summary: `Downloaded Product List PDF for ${postings.length} shipment${postings.length === 1 ? '' : 's'} (${rowsForPdf.length} line item${rowsForPdf.length === 1 ? '' : 's'}): ${formatPostingSample(postings)}.`,
+      accountName: accountNames || null,
+      metadata: { kind: 'product', shipments: postings.length, items: rowsForPdf.length, postings: postings.slice(0, 20) },
+    });
     const note = 'This product list is built here from the order details Ozon already sent. It is not Ozon’s own PDF.';
     return new NextResponse(pdf, {
       headers: {

@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getMongoDb } from '../../../../../lib/mongo';
 import { prisma } from '../../../../../lib/prisma';
 import { requireApiSession } from '../../../../../lib/rbac';
+import { recordAuditLog } from '../../../../../lib/audit/recordAuditLog';
 
 export async function POST(req) {
   const { session, response } = await requireApiSession('scraping');
@@ -46,6 +47,16 @@ export async function POST(req) {
     const weightGrams = Number(scraped.weight_grams) || 150;
 
     // 5. Check if product already exists with this SKU
+    await recordAuditLog({
+      session,
+      request: req,
+      category: 'SCRAPING',
+      action: 'Imported scraped product',
+      summary: `Imported scraped ASIN ${asin} into ${account.name}.`,
+      accountName: account.name,
+      metadata: { asin, accountId: account.id },
+    });
+
     const existing = await prisma.product.findFirst({
       where: {
         account_id: account.id,

@@ -6,9 +6,11 @@ const OPEN_PATHS = new Set(['/login', '/api/auth/login', '/api/health']);
 function requiredSectionForPath(pathname) {
   if (
     pathname.startsWith('/team') ||
+    pathname.startsWith('/audit-logs') ||
     pathname.startsWith('/accounts') ||
     pathname.startsWith('/settings') ||
     pathname.startsWith('/api/team') ||
+    pathname.startsWith('/api/audit-logs') ||
     pathname.startsWith('/api/accounts') ||
     pathname.startsWith('/api/settings') ||
     pathname.startsWith('/api/orders/dispatch')

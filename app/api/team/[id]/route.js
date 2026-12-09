@@ -2,11 +2,12 @@ import { NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/prisma';
 import { requireApiSession } from '../../../../lib/rbac';
 import { ALL_PERMISSIONS } from '../../../../lib/auth';
+import { recordAuditLog } from '../../../../lib/audit/recordAuditLog';
 
 export const dynamic = 'force-dynamic';
 
 export async function PATCH(request, { params }) {
-  const { response } = await requireApiSession('admin');
+  const { session, response } = await requireApiSession('admin');
   if (response) return response;
 
   const id = String(params?.id || '').trim();
@@ -52,10 +53,21 @@ export async function PATCH(request, { params }) {
     },
   });
 
+  await recordAuditLog({
+    session,
+    request,
+    category: 'TEAM',
+    action: typeof body.active === 'boolean' && Object.keys(data).length === 1
+      ? (body.active ? 'Enabled team member' : 'Disabled team member')
+      : 'Updated team member access',
+    summary: `Updated ${updated.name} (${updated.email}): role=${updated.role}, active=${updated.active}, permissions=${(updated.permissions || []).join(', ')}.`,
+    metadata: { targetUserId: updated.id, accountIds: updated.account_ids, permissions: updated.permissions },
+  });
+
   return NextResponse.json({ user: updated });
 }
 
-export async function DELETE(_request, { params }) {
+export async function DELETE(request, { params }) {
   const { session, response } = await requireApiSession('admin');
   if (response) return response;
 
@@ -65,6 +77,15 @@ export async function DELETE(_request, { params }) {
     return NextResponse.json({ error: 'You cannot delete your own account.' }, { status: 400 });
   }
 
-  await prisma.user.delete({ where: { id } }).catch(() => null);
+  const deleted = await prisma.user.delete({ where: { id } }).catch(() => null);
+  if (deleted) {
+    await recordAuditLog({
+      session,
+      request,
+      category: 'TEAM',
+      action: 'Removed team member',
+      summary: `Removed team member ${deleted.name} (${deleted.email}).`,
+    });
+  }
   return NextResponse.json({ success: true });
 }

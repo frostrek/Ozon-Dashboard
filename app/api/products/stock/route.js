@@ -2,6 +2,7 @@ import { prisma } from '../../../../lib/prisma';
 import { NextResponse } from 'next/server';
 import { bumpProductsCache } from '../../../../lib/products/listProducts';
 import { requireApiSession, canAccessAccount } from '../../../../lib/rbac';
+import { recordAuditLog } from '../../../../lib/audit/recordAuditLog';
 
 export async function POST(req) {
     const { session, response } = await requireApiSession('products');
@@ -88,6 +89,15 @@ export async function POST(req) {
             data: { stock: parseInt(stock) }
         });
         bumpProductsCache();
+        await recordAuditLog({
+            session,
+            request: req,
+            category: 'PRODUCTS',
+            action: 'Updated product stock',
+            summary: `Updated stock for ${product.sku} from ${product.stock} to ${stock}.`,
+            accountName: product.account?.name || null,
+            metadata: { productId: product.id, sku: product.sku, oldStock: product.stock, newStock: stock },
+        });
 
         return NextResponse.json({ success: true, product: updated });
 

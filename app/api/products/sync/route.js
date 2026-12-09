@@ -7,6 +7,7 @@ import { prisma } from '../../../../lib/prisma';
 import { ozonPauseReason } from '../../../../ozon-http.js';
 import { bumpProductsCache } from '../../../../lib/products/listProducts';
 import { requireApiSession, canAccessAccount } from '../../../../lib/rbac';
+import { recordAuditLog } from '../../../../lib/audit/recordAuditLog';
 
 const PROJECT_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const STATUS_FILE = path.join(PROJECT_ROOT, 'runs', 'product-sync-status.json');
@@ -84,6 +85,16 @@ export async function POST(req) {
   exec(command, { cwd: PROJECT_ROOT }, (error) => {
     if (error) console.error('[product-sync]', error.message);
     bumpProductsCache();
+  });
+
+  await recordAuditLog({
+    session,
+    request: req,
+    category: 'PRODUCTS',
+    action: 'Started Ozon product sync',
+    summary: `Started product catalog sync for ${open.map((a) => a.name).join(', ')}.`,
+    accountName: open.map((a) => a.name).join(', '),
+    metadata: { accounts: open.map((a) => a.name) },
   });
 
   return NextResponse.json({ status: 'syncing', accounts: open.map((account) => account.name) });

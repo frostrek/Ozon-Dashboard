@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '../../../../../lib/prisma';
 import { COOKIE_NAME, SESSION_MAX_AGE, createSessionToken } from '../../../../../lib/auth';
 import { hashInviteToken, hashPassword } from '../../../../../lib/password';
+import { recordAuditLog } from '../../../../../lib/audit/recordAuditLog';
 
 export const dynamic = 'force-dynamic';
 
@@ -77,6 +78,15 @@ export async function POST(request, { params }) {
   await prisma.userInvite.update({
     where: { id: invite.id },
     data: { accepted_at: new Date() },
+  });
+
+  await recordAuditLog({
+    actor: { uid: user.id, name: user.name, email: user.email, role: user.role },
+    request,
+    category: 'TEAM',
+    action: 'Accepted team invite',
+    summary: `${user.name} (${user.email}) accepted invite and joined as ${user.role}.`,
+    metadata: { permissions: user.permissions, accountIds: user.account_ids },
   });
 
   const forwardedProto = request.headers.get('x-forwarded-proto') || '';

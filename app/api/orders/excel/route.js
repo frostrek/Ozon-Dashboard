@@ -4,6 +4,7 @@ import { orderWhere } from '../../../../lib/orders/listOrders';
 import { buildShipmentWorkbook, fetchUsdToInrRate } from '../../../../lib/orders/shipmentExcel';
 import { translateBulk } from '../../../../lib/labels/utils/translate';
 import { requireApiSession, resolveAccountScope } from '../../../../lib/rbac';
+import { recordAuditLog, formatPostingSample } from '../../../../lib/audit/recordAuditLog';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -116,6 +117,15 @@ export async function POST(request) {
   const translatedOrders = await translateOrdersForExcel(orders);
   const rate = await fetchUsdToInrRate();
   const buffer = await buildShipmentWorkbook(translatedOrders, rate);
+  const postings = orders.map((o) => o?.posting_number).filter(Boolean);
+  await recordAuditLog({
+    session,
+    request,
+    category: 'DOWNLOAD',
+    action: 'Downloaded Orders Excel (.xlsx)',
+    summary: `Exported ${orders.length} order${orders.length === 1 ? '' : 's'} to Excel (${formatPostingSample(postings) || 'filtered list'}).`,
+    metadata: { count: orders.length, postings: postings.slice(0, 20) },
+  });
   return new NextResponse(buffer, {
     headers: {
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

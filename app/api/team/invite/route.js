@@ -4,6 +4,7 @@ import { requireApiSession } from '../../../../lib/rbac';
 import { ALL_PERMISSIONS } from '../../../../lib/auth';
 import { generateInviteToken, hashInviteToken } from '../../../../lib/password';
 import { sendInviteEmail } from '../../../../lib/team/sendInviteEmail';
+import { recordAuditLog } from '../../../../lib/audit/recordAuditLog';
 
 export const dynamic = 'force-dynamic';
 
@@ -86,6 +87,16 @@ export async function POST(request) {
     });
   }
 
+  await recordAuditLog({
+    session,
+    request,
+    category: 'TEAM',
+    action: 'Invited team member',
+    summary: `Invited ${name} (${email}) as ${role === 'SUPER_ADMIN' ? 'Super Admin' : 'Account Manager'} for ${accounts.map((a) => a.name).join(', ') || 'All Accounts'}.`,
+    accountName: accounts.map((a) => a.name).join(', ') || 'All Accounts',
+    metadata: { email, role, permissions: invite.permissions, emailSent: emailResult.sent },
+  });
+
   return NextResponse.json({
     invite: {
       id: invite.id,
@@ -103,13 +114,23 @@ export async function POST(request) {
 }
 
 export async function DELETE(request) {
-  const { response } = await requireApiSession('admin');
+  const { session, response } = await requireApiSession('admin');
   if (response) return response;
 
   const url = new URL(request.url);
   const id = String(url.searchParams.get('id') || '').trim();
   if (!id) return NextResponse.json({ error: 'Invite id is required.' }, { status: 400 });
 
-  await prisma.userInvite.delete({ where: { id } }).catch(() => null);
+  const deleted = await prisma.userInvite.delete({ where: { id } }).catch(() => null);
+  if (deleted) {
+    await recordAuditLog({
+      session,
+      request,
+      category: 'TEAM',
+      action: 'Revoked team invite',
+      summary: `Revoked pending invite for ${deleted.name} (${deleted.email}).`,
+    });
+  }
+
   return NextResponse.json({ success: true });
 }

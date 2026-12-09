@@ -551,3 +551,22 @@ model UserInvite {
 
   @@index([email])
 }
+
+model ActivityAuditLog {
+  id            String   @id @default(cuid()) @map("_id")
+  actor_id      String
+  actor_name    String
+  actor_email   String
+  actor_role    String   @default("MEMBER")
+  category      String
+  action        String
+  summary       String
+  account_name  String?
+  metadata_json String?
+  ip_address    String?
+  created_at    DateTime @default(now())
+
+  @@index([created_at(sort: Desc)])
+  @@index([category, created_at(sort: Desc)])
+  @@index([actor_email, created_at(sort: Desc)])
+}
