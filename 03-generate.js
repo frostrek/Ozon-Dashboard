@@ -154,12 +154,16 @@ function guessImageType(bytes, url) {
   return "image/jpeg";
 }
 
+const IMAGE_DATA_CACHE = new Map();
+const MAX_IMAGE_CACHE = 400;
+
 async function asDataUrl(url) {
   if (!url) return "";
   if (url.startsWith("data:image/")) return url;
+  if (IMAGE_DATA_CACHE.has(url)) return IMAGE_DATA_CACHE.get(url);
   try {
     const response = await fetch(url, {
-      signal: AbortSignal.timeout(8000),
+      signal: AbortSignal.timeout(5000),
       headers: { "User-Agent": "Mozilla/5.0", Accept: "image/*" },
     });
     if (!response.ok) return "";
@@ -167,7 +171,13 @@ async function asDataUrl(url) {
     if (bytes.length < 24 || bytes.length > 2_500_000) return "";
     const headerType = String(response.headers.get("content-type") || "").split(";")[0].trim();
     const type = headerType.startsWith("image/") ? headerType : guessImageType(bytes, url);
-    return `data:${type};base64,${bytes.toString("base64")}`;
+    const dataUrl = `data:${type};base64,${bytes.toString("base64")}`;
+    if (IMAGE_DATA_CACHE.size >= MAX_IMAGE_CACHE) {
+      const oldest = IMAGE_DATA_CACHE.keys().next().value;
+      if (oldest) IMAGE_DATA_CACHE.delete(oldest);
+    }
+    IMAGE_DATA_CACHE.set(url, dataUrl);
+    return dataUrl;
   } catch {
     return "";
   }
@@ -384,25 +394,24 @@ export async function renderOrdersToPdf(orders) {
   const template = Handlebars.compile(await readFile(path.join(process.cwd(), "template.html"), "utf8"));
   const imageCache = await imageCacheFor(list);
   const browser = await launchChrome();
-  const merged = await PDFDocument.create();
-  const concurrency = process.env.RENDER ? 1 : 4;
+  const chunkSize = 25;
 
   try {
-    for (let index = 0; index < list.length; index += concurrency) {
-      const batch = list.slice(index, index + concurrency);
-      const pages = await Promise.all(batch.map(async (order) => {
-        const prepared = prepareOrder(order, imageCache);
-        return htmlToPdf(browser, template({ orders: [prepared] }));
-      }));
-      for (const bytes of pages) {
-        const doc = await PDFDocument.load(bytes);
-        const copied = await merged.copyPages(doc, doc.getPageIndices());
-        copied.forEach((page) => merged.addPage(page));
-      }
+    if (list.length <= chunkSize) {
+      const prepared = list.map((order) => prepareOrder(order, imageCache));
+      return Buffer.from(await htmlToPdf(browser, template({ orders: prepared })));
     }
+
+    const merged = await PDFDocument.create();
+    for (let index = 0; index < list.length; index += chunkSize) {
+      const batch = list.slice(index, index + chunkSize).map((order) => prepareOrder(order, imageCache));
+      const bytes = await htmlToPdf(browser, template({ orders: batch }));
+      const doc = await PDFDocument.load(bytes);
+      const copied = await merged.copyPages(doc, doc.getPageIndices());
+      copied.forEach((page) => merged.addPage(page));
+    }
+    return Buffer.from(await merged.save());
   } finally {
     await browser.close();
   }
-
-  return Buffer.from(await merged.save());
 }

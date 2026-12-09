@@ -104,11 +104,19 @@ export async function POST(request) {
   const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).map((id) => String(id || '').trim()).filter(Boolean))];
   const format = String(body.format || 'thermal').toLowerCase();
 
+  const orderSelect = {
+    id: true,
+    account_id: true,
+    posting_number: true,
+    status: true,
+    created_at: true,
+    raw_json: true,
+  };
   let rows = [];
   if (ids.length > 0) {
     rows = await prisma.order.findMany({
       where: { id: { in: ids } },
-      include: { account: true },
+      select: orderSelect,
     });
     const byId = new Map(rows.map((row) => [row.id, row]));
     rows = ids.map((id) => byId.get(id)).filter(Boolean);
@@ -116,7 +124,7 @@ export async function POST(request) {
     const where = orderWhere(body.filter);
     rows = await prisma.order.findMany({
       where,
-      include: { account: true },
+      select: orderSelect,
       orderBy: [{ created_at: 'desc' }, { id: 'desc' }],
     });
   } else {

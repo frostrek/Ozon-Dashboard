@@ -18,9 +18,9 @@ export async function GET(request) {
     const q = url.searchParams.get('q') || '';
     const [data, statusCounts] = await Promise.all([
       listOrdersPage({ page, pageSize, status, account, date, from, to, fromTime, toTime, q }),
-      orderStatusCounts(account),
+      page === 1 ? orderStatusCounts(account) : Promise.resolve(null),
     ]);
-    return NextResponse.json({ ...data, statusCounts });
+    return NextResponse.json(statusCounts ? { ...data, statusCounts } : data);
   } catch (error) {
     return NextResponse.json({ error: error.message || 'Orders could not be loaded.' }, { status: 500 });
   }

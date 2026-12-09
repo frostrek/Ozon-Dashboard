@@ -698,8 +698,14 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
   }
 
   useEffect(() => {
-    syncLatestRef.current?.({ silent: true });
+    const now = Date.now();
+    const last = Number(window.__ozonLastAutoSyncAt || 0);
+    if (now - last > 30_000) {
+      window.__ozonLastAutoSyncAt = now;
+      syncLatestRef.current?.({ silent: true });
+    }
     const timer = setInterval(() => {
+      window.__ozonLastAutoSyncAt = Date.now();
       syncLatestRef.current?.({ silent: true });
     }, 60000);
     return () => clearInterval(timer);
