@@ -39,25 +39,6 @@ const MAIN_LINKS = [
     ),
   },
   {
-    href: '/pipeline',
-    label: 'Pipeline',
-    icon: (
-      <NavIcon>
-        <path d="M4 6h16M4 12h10M4 18h16" />
-      </NavIcon>
-    ),
-  },
-  {
-    href: '/labels',
-    label: 'Labels',
-    icon: (
-      <NavIcon>
-        <path d="M20 7H4a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1z" />
-        <path d="M7 7V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2" />
-      </NavIcon>
-    ),
-  },
-  {
     href: '/products',
     label: 'Products',
     icon: (
@@ -76,18 +57,6 @@ const MAIN_LINKS = [
         <path d="M4 5h16v4H4z" />
         <path d="M4 10h16v4H4z" />
         <path d="M4 15h16v4H4z" />
-      </NavIcon>
-    ),
-  },
-  {
-    href: '/charges',
-    label: 'Order Charges',
-    icon: (
-      <NavIcon>
-        <path d="M14 2H6a2 2 0 0 0-2 2v16l3-1.5 3 1.5 3-1.5 3 1.5 3-1.5 3 1.5V8z" />
-        <path d="M14 2v6h6" />
-        <path d="M8 13h4" />
-        <path d="M8 17h8" />
       </NavIcon>
     ),
   },
