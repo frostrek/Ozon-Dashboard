@@ -369,12 +369,13 @@ export default function ProductsClient({
   initialAccount = 'all',
   initialList = 'all',
   initialQuery = '',
+  initialCounts = {},
   accounts = [],
 }) {
   const [fetched, setFetched] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
-  const [total, setTotal] = useState(0);
-  const [counts, setCounts] = useState({});
+  const [total, setTotal] = useState(() => (!initialQuery && initialList === 'all' ? Number(initialCounts?.[initialTab] ?? 0) : 0));
+  const [counts, setCounts] = useState(initialCounts || {});
   const [nextPage, setNextPage] = useState(2);
   const [hasMore, setHasMore] = useState(true);
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -747,6 +748,17 @@ export default function ProductsClient({
     }
   }
 
+  function reloadProducts() {
+    tabCacheRef.current.clear();
+    fetch(`/api/products/counts?account=${encodeURIComponent(filterAccount)}`, { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.counts) setCounts(data.counts);
+      })
+      .catch(() => {});
+    fetchBatch(1, true);
+  }
+
   async function syncFromOzon() {
     if (syncing) return;
     setSyncing(true);
@@ -767,6 +779,7 @@ export default function ProductsClient({
         const status = await statusRes.json().catch(() => ({}));
         setSyncText(status.message || 'Reading products from Ozon.');
         if (!status.running) {
+          reloadProducts();
           router.refresh();
           break;
         }
@@ -792,6 +805,7 @@ export default function ProductsClient({
       const data = await res.json().catch(() => ({}));
       if (!res.ok && !data.results) throw new Error(data.error || 'Ozon did not accept these products.');
       setReport(data);
+      reloadProducts();
       router.refresh();
     } catch (error) {
       setReport({ error: error.message, total: 0, success: 0, failed: 0, pending: 0, results: [] });
@@ -869,7 +883,12 @@ export default function ProductsClient({
 
       <section className="prod-board">
       <div className="prod-command">
-        <p className="prod-count"><ActionIcon name="box" />{total.toLocaleString('en-US')} {total === 1 ? 'Product' : 'Products'}</p>
+        {(() => {
+          const displayTotal = loadingPage && total === 0 && !search.trim() && listFilter === 'all' && counts[activeTab] != null
+            ? Number(counts[activeTab])
+            : total;
+          return <p className="prod-count"><ActionIcon name="box" />{displayTotal.toLocaleString('en-US')} {displayTotal === 1 ? 'Product' : 'Products'}</p>;
+        })()}
         <div className="prod-head-actions">
           <button type="button" className="dash-outline" onClick={syncFromOzon} disabled={syncing}>
             <ActionIcon name="sync" />
@@ -1229,6 +1248,7 @@ export default function ProductsClient({
           accounts={accounts}
           existingProducts={fetched}
           initialParentProduct={variantParent}
+          onCreated={reloadProducts}
           onClose={() => {
             setAdding(false);
             setVariantParent(null);
@@ -1241,6 +1261,7 @@ export default function ProductsClient({
           onClose={() => setUploading(false)}
           onReport={(next) => {
             setReport(next);
+            reloadProducts();
             router.refresh();
           }}
         />

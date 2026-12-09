@@ -38,7 +38,7 @@ function parseJson(value, fallback = {}) {
   }
 }
 
-export default function AddProductForm({ accounts, onClose, existingProducts = [], initialParentProduct = null }) {
+export default function AddProductForm({ accounts, onClose, onCreated, existingProducts = [], initialParentProduct = null }) {
   const router = useRouter();
   const [isVariant, setIsVariant] = useState(Boolean(initialParentProduct));
   const [parentProductId, setParentProductId] = useState(initialParentProduct?.id || '');
@@ -132,6 +132,7 @@ export default function AddProductForm({ accounts, onClose, existingProducts = [
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Ozon did not accept this product.');
       setSaved(`Ozon accepted the product. Import task ${data.taskId}.`);
+      onCreated?.();
       router.refresh();
       setTimeout(() => {
         onClose();

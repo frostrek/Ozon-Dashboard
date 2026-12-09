@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import { NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/prisma';
 import { ozonPauseReason } from '../../../../ozon-http.js';
+import { bumpProductsCache } from '../../../../lib/products/listProducts';
 
 const PROJECT_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const STATUS_FILE = path.join(PROJECT_ROOT, 'runs', 'product-sync-status.json');
@@ -68,6 +69,7 @@ export async function POST(req) {
     : `"${runner}" "${runnerPath}"`;
   exec(command, { cwd: PROJECT_ROOT }, (error) => {
     if (error) console.error('[product-sync]', error.message);
+    bumpProductsCache();
   });
 
   return NextResponse.json({ status: 'syncing', accounts: open.map((account) => account.name) });
