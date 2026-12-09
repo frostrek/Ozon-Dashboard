@@ -1403,7 +1403,8 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
               </tr>
             ) : visibleOrders.map((order) => {
               const p  = order._parsed;
-              const pr = p.products?.[0] || {};
+              const products = Array.isArray(p.products) && p.products.length > 0 ? p.products : [{}];
+              const pr = products[0] || {};
               const fp = moneyFor(p, pr);
               const image = productImage(pr);
               
@@ -1434,6 +1435,25 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
                   <td className="orders-title-cell">
                     <p className="orders-title" title={pr._russian_name ? `${pr.name}\n(Original: ${pr._russian_name})` : (pr.name || '')}>{pr.name || '—'}</p>
                     <p className="orders-sku">{pr.offer_id || '—'} · Qty: {pr.quantity}</p>
+                    {products.length > 1 && (
+                      <div style={{ marginTop: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
+                        {products.slice(1, 3).map((extra, idx) => (
+                          <p
+                            key={extra.sku || extra.offer_id || idx}
+                            className="orders-sku"
+                            style={{ marginTop: 0, color: '#0F766E' }}
+                            title={extra.name || ''}
+                          >
+                            + {extra.offer_id || extra.sku || '—'} · Qty: {extra.quantity ?? 1}
+                          </p>
+                        ))}
+                        {products.length > 3 && (
+                          <p className="orders-sku" style={{ marginTop: 0, color: '#0F766E' }}>
+                            +{products.length - 3} more item{products.length - 3 > 1 ? 's' : ''}
+                          </p>
+                        )}
+                      </div>
+                    )}
                   </td>
 
                   {/* Posting # */}
