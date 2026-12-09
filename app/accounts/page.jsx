@@ -1,7 +1,7 @@
 import { prisma } from '../../lib/prisma';
 import { redirect } from 'next/navigation';
 import AccountsClient from './AccountsClient';
-import { withCache } from '../../lib/cache/upstash';
+import { withCache, invalidateCachePrefix } from '../../lib/cache/upstash';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,6 +17,7 @@ async function addAccount(_previous, formData) {
 
   try {
     await prisma.account.create({ data: { name, client_id, api_key, active: true } });
+    invalidateCachePrefix('accounts:');
   } catch {
     return { error: 'The account could not be saved. Check the values and try again.' };
   }
