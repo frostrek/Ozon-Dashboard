@@ -12513,11 +12513,13 @@ tr:hover .prod-inline-trigger {
 }
 
 .catalog-pill:hover {
+  background: #F0FDFA;
   border-color: #0C5D58;
   color: #0C5D58;
 }
 
-.catalog-pill.is-on {
+.catalog-pill.is-on,
+.catalog-pill.is-on:hover {
   background: #0C5D58;
   border-color: #0C5D58;
   color: #FFFFFF;

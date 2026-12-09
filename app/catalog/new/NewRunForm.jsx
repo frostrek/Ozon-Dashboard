@@ -60,21 +60,14 @@ function isOldDefaultSelection(bands = {}, rules = {}) {
     && !rules.skipSponsored && !rules.skipUnrated && !rules.custom?.kind);
 }
 
-const PRESETS = [
-  { id: 'sunscreen', label: 'Sunscreen', catId: 17028991, typeId: 629618165 },
-  { id: 'face-wash', label: 'Face Wash', catId: 17028991, typeId: 93897 },
-  { id: 'hair-serum', label: 'Hair Serum', catId: 17028992, typeId: 93945 },
-  { id: 'smartphone', label: 'Smartphone', catId: 15621050, typeId: 95139 },
-];
-
 export default function NewRunForm({ accounts, activeRun = null }) {
   const router = useRouter();
-  const [accountId, setAccountId] = useState(accounts[0]?.id || '');
+  const [accountId, setAccountId] = useState(accounts[0]?.id || 'all');
   const [keyword, setKeyword] = useState('');
   const [scrapeMode, setScrapeMode] = useState('keyword');
   const [brand, setBrand] = useState('');
-  const [choice, setChoice] = useState('face-wash');
-  const [category, setCategory] = useState(PRESETS[1]);
+  const [choice, setChoice] = useState('search');
+  const [category, setCategory] = useState(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [picked, setPicked] = useState(null);
@@ -205,8 +198,7 @@ export default function NewRunForm({ accounts, activeRun = null }) {
       if (!catId || !typeId) return null;
       return { catId, typeId, label: manualLabel.trim() || `${catId} / ${typeId}` };
     }
-    if (choice === 'search') return picked?.catId && picked?.typeId ? picked : null;
-    return PRESETS.find((item) => item.id === choice) || category || null;
+    return picked?.catId && picked?.typeId ? picked : category;
   }
 
   async function stopActive(run) {
@@ -316,7 +308,9 @@ export default function NewRunForm({ accounts, activeRun = null }) {
   }
 
   const activeCategory = chosenCategory();
-  const activeAccount = accounts.find((a) => a.id === accountId)?.name || '—';
+  const activeAccount = accountId === 'all'
+    ? `All Accounts (${accounts.length} stores)`
+    : (accounts.find((a) => a.id === accountId)?.name || '—');
   const activeFilterCount =
     Object.values(weightBands).filter(Boolean).length
     + (Number(scrapeRules.minRating) > 0 ? 1 : 0)
@@ -373,7 +367,10 @@ export default function NewRunForm({ accounts, activeRun = null }) {
               <TypeSelect
                 label="Account"
                 value={accountId}
-                options={accounts.map((account) => ({ id: account.id, label: account.name }))}
+                options={[
+                  { id: 'all', label: 'All Accounts (Push to all active stores)' },
+                  ...accounts.map((account) => ({ id: account.id, label: account.name })),
+                ]}
                 onChange={setAccountId}
               />
             </label>
@@ -422,22 +419,12 @@ export default function NewRunForm({ accounts, activeRun = null }) {
           </div>
 
           <div className="catalog-pill-row">
-            {PRESETS.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                className={`catalog-pill${choice === item.id ? ' is-on' : ''}`}
-                onClick={() => { setChoice(item.id); setCategory(item); }}
-              >
-                {item.label}
-              </button>
-            ))}
             <button
               type="button"
               className={`catalog-pill${choice === 'search' ? ' is-on' : ''}`}
               onClick={() => setChoice('search')}
             >
-              Search all categories
+              Search Ozon Categories
             </button>
             <button
               type="button"

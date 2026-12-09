@@ -249,7 +249,9 @@ export default function RunLive({ initial, accounts = [] }) {
         setActionError(data.error || 'The push account could not be changed.');
         return;
       }
-      const chosen = accounts.find((account) => account.id === accountId);
+      const chosen = accountId === 'all'
+        ? { name: 'All Accounts' }
+        : accounts.find((account) => account.id === accountId);
       setRun((current) => ({
         ...current,
         ...data,
@@ -456,10 +458,11 @@ export default function RunLive({ initial, accounts = [] }) {
                 disabled={jobActive || busy === 'account'}
                 onChange={(event) => changeAccount(event.target.value)}
               >
+                <option value="all">All Accounts (Push to all stores)</option>
                 {accounts.map((account) => (
                   <option key={account.id} value={account.id}>{account.name}</option>
                 ))}
-                {run.accountId && !accounts.some((account) => account.id === run.accountId) ? (
+                {run.accountId && run.accountId !== 'all' && !accounts.some((account) => account.id === run.accountId) ? (
                   <option value={run.accountId}>Previous account removed</option>
                 ) : null}
               </select>
