@@ -87,26 +87,6 @@ const NAV_SECTIONS = [
     title: 'SYSTEM',
     items: [
       {
-        href: '/reports',
-        label: 'Reports',
-        icon: (
-          <NavIcon>
-            <path d="M4 19V5M4 19h16" />
-            <path d="M8 16v-5M12 16V8M16 16v-3" />
-          </NavIcon>
-        ),
-      },
-      {
-        href: '/logs',
-        label: 'Logs',
-        icon: (
-          <NavIcon>
-            <path d="M8 6h13M8 12h13M8 18h13" />
-            <path d="M3 6h.01M3 12h.01M3 18h.01" />
-          </NavIcon>
-        ),
-      },
-      {
         href: '/settings',
         label: 'Settings',
         icon: (
