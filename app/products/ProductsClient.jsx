@@ -426,24 +426,31 @@ export default function ProductsClient({
     if (!editingCell || isQuickSaving) return;
     setIsQuickSaving(true);
     try {
-      const payload = editingCell.field === 'price'
-        ? { price: parseFloat(editingCell.value) || 0 }
-        : { stock: parseInt(editingCell.value, 10) || 0 };
+      const isPrice = editingCell.field === 'price';
+      const payload = isPrice
+        ? { id: p.id, price: parseFloat(editingCell.value) || 0 }
+        : { id: p.id, stock: parseInt(editingCell.value, 10) || 0 };
 
-      const res = await fetch(`/api/products/${p.id}`, {
-        method: 'PATCH',
+      const res = await fetch(isPrice ? '/api/products/price' : '/api/products/stock', {
+        method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || 'Failed to update');
 
+      const nextFields = isPrice ? { price: payload.price } : { stock: payload.stock };
       setFetched((prev) =>
-        prev.map((item) => (item.id === p.id ? { ...item, ...payload } : item))
+        prev.map((item) => (item.id === p.id ? { ...item, ...nextFields } : item))
       );
+      tabCacheRef.current.clear();
+      fetch(`/api/products/counts?account=${encodeURIComponent(filterAccount)}`, { cache: 'no-store' })
+        .then((r) => r.json())
+        .then((c) => { if (c?.counts) setCounts(c.counts); })
+        .catch(() => {});
 
       setQuickFeedback({
-        message: `✓ Updated ${editingCell.field === 'price' ? 'Price' : 'Stock'} for ${p.sku || p.name}`,
+        message: `✓ Updated & synced ${isPrice ? 'Price' : 'Stock'} to Ozon for ${p.sku || p.name}`,
         type: 'success',
       });
       setEditingCell(null);
@@ -623,7 +630,11 @@ export default function ProductsClient({
         list: listFilter === 'all' ? '' : listFilter,
         q: search,
       });
-      const response = await fetch(`/api/products?${params}`, { cache: 'no-store' });
+      let response = await fetch(`/api/products?${params}`, { cache: 'no-store' });
+      if (response.status >= 502 && response.status <= 504) {
+        await new Promise((r) => setTimeout(r, 1200));
+        response = await fetch(`/api/products?${params}`, { cache: 'no-store' });
+      }
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Products could not be loaded.');
       if (id !== requestId.current) return null;
@@ -641,6 +652,10 @@ export default function ProductsClient({
       if (replace) {
         setCurrentPage(1);
         const cacheKey = `${activeTab}|${filterAccount}|${listFilter}|${search.trim().toLowerCase()}`;
+        if (tabCacheRef.current.size >= 30) {
+          const oldest = tabCacheRef.current.keys().next().value;
+          if (oldest) tabCacheRef.current.delete(oldest);
+        }
         tabCacheRef.current.set(cacheKey, {
           products: incoming,
           total: counted,
@@ -660,7 +675,14 @@ export default function ProductsClient({
     }
   }
 
+  const skipInitialCountsRef = useRef(Boolean(initialCounts && Object.keys(initialCounts).length > 0));
+
   useEffect(() => {
+    if (skipInitialCountsRef.current && filterAccount === initialAccount) {
+      skipInitialCountsRef.current = false;
+      return undefined;
+    }
+    skipInitialCountsRef.current = false;
     let cancelled = false;
     fetch(`/api/products/counts?account=${encodeURIComponent(filterAccount)}`)
       .then((res) => res.json())

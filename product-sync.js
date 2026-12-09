@@ -100,11 +100,11 @@ function mapProduct(info, archived, stock) {
   };
 }
 
-async function saveProducts(account, products) {
+async function saveProducts(account, products, onProgress) {
   let saved = 0;
   for (let index = 0; index < products.length; index += 50) {
     const slice = products.slice(index, index + 50);
-    await prisma.$transaction(slice.map((product) => prisma.product.upsert({
+    const ops = () => prisma.$transaction(slice.map((product) => prisma.product.upsert({
       where: { account_id_ozon_id: { account_id: account.id, ozon_id: product.ozon_id } },
       update: {
         sku: product.sku,
@@ -149,7 +149,16 @@ async function saveProducts(account, products) {
         attributes_json: product.attributes_json,
       },
     })));
+    try {
+      await ops();
+    } catch {
+      await new Promise((r) => setTimeout(r, 1500));
+      await ops();
+    }
     saved += slice.length;
+    if (typeof onProgress === 'function' && (saved % 500 === 0 || saved === products.length)) {
+      onProgress(`Saved ${saved} of ${products.length} products to database.`);
+    }
   }
   return saved;
 }
@@ -160,12 +169,12 @@ async function fetchForAccount(account, onProgress) {
     collectPages(
       'https://api-seller.ozon.ru/v3/product/list',
       headers,
-      (lastId) => ({ filter: { visibility: 'ALL' }, last_id: lastId, limit: pageSize }),
+      (lastId) => ({ filter: { visibility: 'ALL' }, last_id: lastId, limit: 1000 }),
     ),
     collectPages(
       'https://api-seller.ozon.ru/v3/product/list',
       headers,
-      (lastId) => ({ filter: { visibility: 'ARCHIVED' }, last_id: lastId, limit: pageSize }),
+      (lastId) => ({ filter: { visibility: 'ARCHIVED' }, last_id: lastId, limit: 1000 }),
     ),
   ]);
 
@@ -198,10 +207,11 @@ async function fetchForAccount(account, onProgress) {
     onProgress(`Read details for ${infoItems.length} of ${ids.length} products.`);
   }
 
+  onProgress(`Reading stock levels for ${ids.length} products.`);
   const stockItems = await collectPages(
     'https://api-seller.ozon.ru/v4/product/info/stocks',
     headers,
-    (cursor) => ({ filter: { visibility: 'ALL' }, cursor, limit: pageSize }),
+    (cursor) => ({ filter: { visibility: 'ALL' }, cursor, limit: 1000 }),
   );
   const stocks = new Map();
   for (const item of stockItems) {
@@ -243,7 +253,10 @@ async function run() {
         console.log(`[product-sync] ${account.name}: ${message}`);
         writeStatus({ running: true, accountName: account.name, saved, message });
       });
-      const count = await saveProducts(account, products);
+      const count = await saveProducts(account, products, (message) => {
+        console.log(`[product-sync] ${account.name}: ${message}`);
+        writeStatus({ running: true, accountName: account.name, saved, message });
+      });
       saved += count;
       console.log(`[product-sync] Saved ${count} products for ${account.name}.`);
       writeStatus({ running: true, accountName: account.name, saved, message: `Saved ${saved} products.` });

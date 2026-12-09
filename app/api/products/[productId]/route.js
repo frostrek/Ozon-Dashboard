@@ -2,6 +2,7 @@ import { prisma } from '../../../../lib/prisma';
 import { NextResponse } from 'next/server';
 import { removeOfferFromOzon } from '../../../../lib/ozon/sellerClient';
 import { importStoredProducts } from '../../../../lib/ozon/importBatch';
+import { bumpProductsCache } from '../../../../lib/products/listProducts';
 
 function readAttrs(value) {
   try {
@@ -29,6 +30,7 @@ export async function DELETE(_req, { params }) {
       await removeOfferFromOzon(product.account, product.sku);
     }
     await prisma.product.delete({ where: { id: productId } });
+    bumpProductsCache();
     return NextResponse.json({ success: true });
   } catch (error) {
     console.error('[product-delete]', error.ozonStatus || error.status || '', error.message);
@@ -95,6 +97,7 @@ export async function PATCH(req, { params }) {
     });
 
     if (!pushToOzon) {
+      bumpProductsCache();
       return NextResponse.json({ success: true, pushed: false });
     }
 

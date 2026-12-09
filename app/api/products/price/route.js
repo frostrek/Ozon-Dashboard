@@ -1,5 +1,6 @@
 import { prisma } from '../../../../lib/prisma';
 import { NextResponse } from 'next/server';
+import { bumpProductsCache } from '../../../../lib/products/listProducts';
 
 export async function POST(req) {
     try {
@@ -66,6 +67,7 @@ export async function POST(req) {
                 old_price: old_price ? parseFloat(old_price) : product.old_price
             }
         });
+        bumpProductsCache();
 
         return NextResponse.json({ success: true, product: updated });
 
