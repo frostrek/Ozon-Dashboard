@@ -6,11 +6,11 @@ import { useRouter } from 'next/navigation';
 import TypeSelect from '../../components/TypeSelect';
 
 const WEIGHT_BANDS = [
-  { id: 'upto100', label: 'Up to 100 g', help: 'Also creates packs of 2, 3 and 4.' },
-  { id: 'upto200', label: '101 to 200 g', help: 'Also creates a pack of 2.' },
-  { id: 'upto500', label: '201 to 500 g', help: 'Sold as one unit.' },
-  { id: 'over500', label: 'Over 500 g', help: 'Sold as one unit.' },
-  { id: 'unknown', label: 'Weight not listed on Amazon', help: 'Sold as one unit.' },
+  { id: 'upto100', label: 'Up to 100 g', help: 'Allows packs of 2, 3 & 4' },
+  { id: 'upto200', label: '101–200 g', help: 'Allows pack of 2' },
+  { id: 'upto500', label: '201–500 g', help: 'Single unit' },
+  { id: 'over500', label: 'Over 500 g', help: 'Single unit' },
+  { id: 'unknown', label: 'Unknown weight', help: 'Single unit' },
 ];
 
 const EMPTY_BANDS = {
@@ -22,9 +22,10 @@ const EMPTY_BANDS = {
 };
 
 const RATING_CHOICES = [
-  { id: '3', label: '3 stars and above' },
-  { id: '4', label: '4 stars and above' },
-  { id: '4.5', label: '4.5 stars and above' },
+  { id: '0', label: 'Any rating' },
+  { id: '3', label: '3★ & up' },
+  { id: '4', label: '4★ & up' },
+  { id: '4.5', label: '4.5★ & up' },
 ];
 
 const CUSTOM_CONDITIONS = [
@@ -36,11 +37,11 @@ const CUSTOM_CONDITIONS = [
 ];
 
 const EXTRA_RULES = [
-  { id: 'inStockOnly', label: 'Only products that are in stock', help: 'Out-of-stock Amazon listings are left out.' },
-  { id: 'skipSponsored', label: 'Skip sponsored listings', help: 'Paid search ads are left out. Normal results stay.' },
-  { id: 'skipUnrated', label: 'Skip products with no star rating', help: 'A listing with no stars is left out.' },
-  { id: 'makePacks', label: 'Create quantity packs for light products', help: 'Packs of 2, 3 and 4 still follow the weight bands above.' },
-  { id: 'includeShades', label: 'Include color and shade variants', help: 'Each shade becomes its own product. Leave this off to keep one listing.' },
+  { id: 'inStockOnly', label: 'In-stock only', help: 'Skip out-of-stock Amazon listings.' },
+  { id: 'skipSponsored', label: 'Skip sponsored ads', help: 'Exclude paid search placements.' },
+  { id: 'skipUnrated', label: 'Skip unrated items', help: 'Require at least one customer review.' },
+  { id: 'makePacks', label: 'Create quantity packs', help: 'Generate 2x/3x/4x packs for light items.' },
+  { id: 'includeShades', label: 'Include shade variants', help: 'Push each color/shade as its own listing.' },
 ];
 
 const EMPTY_RULES = {
@@ -66,21 +67,9 @@ const PRESETS = [
   { id: 'smartphone', label: 'Smartphone', catId: 15621050, typeId: 95139 },
 ];
 
-const STEPS = [
-  { id: 'keyword', label: 'Scrape', title: 'Category to scrape' },
-  { id: 'brand', label: 'Brand', title: 'Brand filter' },
-  { id: 'category', label: 'Ozon', title: 'Ozon category' },
-  { id: 'count', label: 'Count', title: 'How many products' },
-  { id: 'conditions', label: 'Conditions', title: 'Scrape conditions' },
-  { id: 'progress', label: 'Start', title: 'Start page' },
-  { id: 'price', label: 'Price', title: 'Old price' },
-  { id: 'pages', label: 'Pages', title: 'Pages in this batch' },
-];
-
 export default function NewRunForm({ accounts, activeRun = null }) {
   const router = useRouter();
   const [accountId, setAccountId] = useState(accounts[0]?.id || '');
-  const [stepId, setStepId] = useState('keyword');
   const [keyword, setKeyword] = useState('');
   const [scrapeMode, setScrapeMode] = useState('keyword');
   const [brand, setBrand] = useState('');
@@ -94,17 +83,18 @@ export default function NewRunForm({ accounts, activeRun = null }) {
   const [manualCatId, setManualCatId] = useState('');
   const [manualTypeId, setManualTypeId] = useState('');
   const [manualLabel, setManualLabel] = useState('');
-  const [progressNote, setProgressNote] = useState('Checking the catalog database for the last scraped page.');
+  const [progressNote, setProgressNote] = useState('');
   const [progressFound, setProgressFound] = useState(false);
   const [lastPage, setLastPage] = useState(0);
-  const [startPage, setStartPage] = useState('');
+  const [startPage, setStartPage] = useState('1');
   const [skipScrape, setSkipScrape] = useState(false);
-  const [oldPriceMultiplier, setOldPriceMultiplier] = useState('');
-  const [pages, setPages] = useState('');
-  const [productCount, setProductCount] = useState('');
+  const [oldPriceMultiplier, setOldPriceMultiplier] = useState('2');
+  const [pages, setPages] = useState('3');
+  const [productCount, setProductCount] = useState('20');
   const [skipProductLimit, setSkipProductLimit] = useState(false);
   const [weightBands, setWeightBands] = useState(EMPTY_BANDS);
   const [scrapeRules, setScrapeRules] = useState(EMPTY_RULES);
+  const [showFilters, setShowFilters] = useState(false);
   const [settingsReady, setSettingsReady] = useState(false);
   const [error, setError] = useState('');
   const [starting, setStarting] = useState(false);
@@ -117,12 +107,12 @@ export default function NewRunForm({ accounts, activeRun = null }) {
       .then((response) => response.json())
       .then((data) => {
         if (cancelled || !data) return;
-        setStartPage(String(data.startPage ?? ''));
-        setPages(String(data.pages ?? ''));
-        setOldPriceMultiplier(String(data.oldPriceMultiplier ?? ''));
+        if (data.startPage != null) setStartPage(String(data.startPage || 1));
+        if (data.pages != null) setPages(String(data.pages || 3));
+        if (data.oldPriceMultiplier != null) setOldPriceMultiplier(String(data.oldPriceMultiplier || 2));
         const savedCount = Number(data.productLimit);
         setSkipProductLimit(savedCount === 0);
-        setProductCount(savedCount > 0 ? String(savedCount) : '');
+        if (savedCount > 0) setProductCount(String(savedCount));
         const savedBands = { ...EMPTY_BANDS, ...(data.weightBands || {}) };
         const savedRules = { ...EMPTY_RULES, ...(data.scrapeRules || {}), custom: { ...EMPTY_RULES.custom, ...(data.scrapeRules?.custom || {}) } };
         if (!isOldDefaultSelection(savedBands, savedRules)) {
@@ -143,44 +133,43 @@ export default function NewRunForm({ accounts, activeRun = null }) {
           setPages('3');
           setStartPage('1');
           setSettingsReady(true);
-          setError('Saved catalog settings could not be loaded. Using defaults.');
         }
       });
     return () => {
       cancelled = true;
     };
   }, []);
-  const visibleSteps = skipScrape ? STEPS.filter((step) => step.id !== 'pages') : STEPS;
-  const stepIndex = Math.max(0, visibleSteps.findIndex((step) => step.id === stepId));
 
   useEffect(() => {
-    if (stepId !== 'progress' || !category?.catId || !category?.typeId) return undefined;
-    const params = new URLSearchParams({
-      keyword: keyword.trim(),
-      brand: brand.trim(),
-      catId: String(category.catId),
-      typeId: String(category.typeId),
-    });
-    let cancelled = false;
-    fetch(`/api/catalog/progress?${params}`, { cache: 'no-store' })
-      .then((response) => response.json().catch(() => ({})))
-      .then((data) => {
-        if (cancelled) return;
-        setProgressFound(Boolean(data.found));
-        setLastPage(Number(data.lastPage) || 0);
-        setProgressNote(data.message || 'Enter the page to start from. Type 0 to skip scraping.');
-        if (data.found) {
-          setSkipScrape(false);
-          setStartPage(String(Number(data.suggestedPage) || Number(data.lastPage) + 1));
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setProgressFound(false);
+    const kw = keyword.trim();
+    const cat = chosenCategory();
+    if (!kw || scrapeMode !== 'keyword' || !cat?.catId || !cat?.typeId) {
+      setProgressFound(false);
+      setProgressNote('');
+      return undefined;
+    }
+    const timer = window.setTimeout(() => {
+      const params = new URLSearchParams({
+        keyword: kw,
+        brand: brand.trim(),
+        catId: String(cat.catId),
+        typeId: String(cat.typeId),
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [stepId, keyword, brand, category]);
+      fetch(`/api/catalog/progress?${params}`, { cache: 'no-store' })
+        .then((response) => response.json().catch(() => ({})))
+        .then((data) => {
+          setProgressFound(Boolean(data.found));
+          setLastPage(Number(data.lastPage) || 0);
+          setProgressNote(data.message || '');
+          if (data.found) {
+            setSkipScrape(false);
+            setStartPage(String(Number(data.suggestedPage) || Number(data.lastPage) + 1));
+          }
+        })
+        .catch(() => setProgressFound(false));
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [keyword, brand, choice, picked, manualCatId, manualTypeId, scrapeMode]);
 
   useEffect(() => {
     if (choice !== 'search') return undefined;
@@ -201,7 +190,7 @@ export default function NewRunForm({ accounts, activeRun = null }) {
       if (serial !== searchSerial.current) return;
       setResults(Array.isArray(data.results) ? data.results : []);
       if (!response.ok || data.error) setSearchNote(data.error || 'Category search failed.');
-      else if (!data.results?.length) setSearchNote('No matching categories.');
+      else if (!data.results?.length) setSearchNote('No matching categories found.');
     } catch {
       if (serial === searchSerial.current) setSearchNote('Category search failed.');
     } finally {
@@ -217,86 +206,11 @@ export default function NewRunForm({ accounts, activeRun = null }) {
       return { catId, typeId, label: manualLabel.trim() || `${catId} / ${typeId}` };
     }
     if (choice === 'search') return picked?.catId && picked?.typeId ? picked : null;
-    return PRESETS.find((item) => item.id === choice) || null;
-  }
-
-  function goNext(event) {
-    event?.preventDefault();
-    setError('');
-    if (stepId === 'keyword') {
-      if (!keyword.trim()) {
-        setError('Enter a category to scrape.');
-        return;
-      }
-      setKeyword(keyword.trim());
-      setStepId('brand');
-      return;
-    }
-    if (stepId === 'brand') {
-      setBrand(brand.trim());
-      setStepId('category');
-      return;
-    }
-    if (stepId === 'category') {
-      const selected = chosenCategory();
-      if (!selected) {
-        setError(choice === 'custom'
-          ? 'Enter a category id and a type id.'
-          : 'Choose an Ozon category, or search and pick a result.');
-        return;
-      }
-      setCategory(selected);
-      setStepId('count');
-      return;
-    }
-    if (stepId === 'count') {
-      if (!skipProductLimit && !(Number(productCount) >= 1)) {
-        setError('Enter how many products to collect, or choose Skip.');
-        return;
-      }
-      setStepId('conditions');
-      return;
-    }
-    if (stepId === 'conditions') {
-      if (scrapeRules.custom?.kind && !(Number(scrapeRules.custom.amount) > 0)) {
-        setError('Enter how much for the custom condition, or set it back to nothing selected.');
-        return;
-      }
-      setStepId('progress');
-      return;
-    }
-    if (stepId === 'progress') {
-      const page = Number(startPage);
-      if (skipScrape || page === 0) {
-        setSkipScrape(true);
-        setStepId('price');
-        return;
-      }
-      if (!(page >= 1)) {
-        setError('Enter a start page, or 0 to skip scraping.');
-        return;
-      }
-      setSkipScrape(false);
-      setStepId('price');
-      return;
-    }
-    if (stepId === 'price') {
-      if (!(Number(oldPriceMultiplier) >= 1)) {
-        setError('Old price multiplier must be at least 1.');
-        return;
-      }
-      if (skipScrape) {
-        startRun(event);
-        return;
-      }
-      setStepId('pages');
-      return;
-    }
-    startRun(event);
+    return PRESETS.find((item) => item.id === choice) || category || null;
   }
 
   async function stopActive(run) {
-    if (!window.confirm(`Stop “${run.title}”? Products already scraped stay on that run.`)) return;
+    if (!window.confirm(`Stop "${run.title}"? Products already scraped stay on that run.`)) return;
     setStoppingId(run.runId);
     setError('');
     try {
@@ -321,19 +235,41 @@ export default function NewRunForm({ accounts, activeRun = null }) {
   async function startRun(event) {
     event?.preventDefault();
     setError('');
+    const trimmedKeyword = keyword.trim();
+    if (!trimmedKeyword) {
+      setError(scrapeMode === 'asins' ? 'Paste at least one Amazon ASIN.' : 'Enter a category or keyword to scrape.');
+      return;
+    }
     const selected = chosenCategory();
     if (!selected) {
-      setError('Choose an Ozon category before starting.');
-      setStepId('category');
+      setError(choice === 'custom'
+        ? 'Enter both Category ID and Type ID.'
+        : 'Select an Ozon category before starting.');
+      return;
+    }
+    if (!skipProductLimit && !(Number(productCount) >= 1)) {
+      setError('Enter how many products to collect, or enable "No limit".');
+      return;
+    }
+    if (scrapeRules.custom?.kind && !(Number(scrapeRules.custom.amount) > 0)) {
+      setError('Enter a number for the custom condition, or clear it.');
+      return;
+    }
+    if (!(Number(oldPriceMultiplier) >= 1)) {
+      setError('Old price multiplier must be at least 1.');
       return;
     }
     const pageCount = skipScrape ? 0 : Number(pages);
-    if (!skipScrape && !(pageCount >= 0 && pageCount <= 10)) {
-      setError('Page count must be from 0 to 10. 0 skips scraping and uses products already saved.');
+    if (!skipScrape && !(pageCount >= 1 && pageCount <= 10)) {
+      setError('Pages to scrape must be between 1 and 10 (or enable "Use saved products only").');
       return;
     }
+
     setStarting(true);
     try {
+      const parsedAsins = scrapeMode === 'asins'
+        ? [...new Set(trimmedKeyword.split(/[\s,;]+/).map((s) => s.trim().toUpperCase()).filter((s) => /^[A-Z0-9]{8,14}$/.test(s)))]
+        : [];
       const response = await fetch('/api/catalog-jobs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -341,11 +277,12 @@ export default function NewRunForm({ accounts, activeRun = null }) {
           accountId,
           mode: 'bulk',
           action: 'preview',
-          keyword,
-          brand,
-          pages: pageCount === 0 ? 0 : pageCount,
+          keyword: trimmedKeyword,
+          asins: parsedAsins,
+          brand: brand.trim(),
+          pages: pageCount,
           startPage: Math.max(1, Number(startPage) || 1),
-          oldPriceMultiplier,
+          oldPriceMultiplier: Number(oldPriceMultiplier) || 2,
           maxProducts: skipProductLimit ? 0 : Number(productCount),
           weightBands,
           scrapeRules,
@@ -354,7 +291,7 @@ export default function NewRunForm({ accounts, activeRun = null }) {
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data.runId) {
-        setError(data.error || 'The catalog run could not be started.');
+        setError(data.error || 'The scraping run could not be started.');
         if (data.runId) router.push(`/catalog/runs/${data.runId}`);
         return;
       }
@@ -363,7 +300,7 @@ export default function NewRunForm({ accounts, activeRun = null }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          startPage: Number(startPage) || 0,
+          startPage: Number(startPage) || 1,
           pages: pageCount,
           oldPriceMultiplier: Number(oldPriceMultiplier),
           productLimit: skipProductLimit ? 0 : Number(productCount),
@@ -372,193 +309,198 @@ export default function NewRunForm({ accounts, activeRun = null }) {
         }),
       }).catch(() => {});
     } catch {
-      setError('The catalog run could not be started.');
+      setError('The scraping run could not be started.');
     } finally {
       setStarting(false);
     }
   }
 
-  const blocked = starting;
+  const activeCategory = chosenCategory();
+  const activeAccount = accounts.find((a) => a.id === accountId)?.name || '—';
+  const activeFilterCount =
+    Object.values(weightBands).filter(Boolean).length
+    + (Number(scrapeRules.minRating) > 0 ? 1 : 0)
+    + EXTRA_RULES.filter((r) => Boolean(scrapeRules[r.id])).length
+    + (scrapeRules.custom?.kind ? 1 : 0);
 
   return (
-    <form className="stack catalog-form catalog-wizard" onSubmit={goNext}>
+    <form className="catalog-new-layout" onSubmit={startRun}>
       {activeRun ? (
-        <p className="catalog-live" role="status">
+        <div className="catalog-live" role="status" style={{ gridColumn: '1 / -1' }}>
           <span className="catalog-spinner" aria-hidden="true" />
-          <Link href={`/catalog/runs/${activeRun.runId}`}>{activeRun.title}</Link>
-          {' '}is still scraping for {activeRun.accountName}. This form starts a separate run and does not wait for that one.
+          <span>
+            <Link href={`/catalog/runs/${activeRun.runId}`}><strong>{activeRun.title}</strong></Link>
+            {' '}is currently running for {activeRun.accountName}. Starting a new run will run separately.
+          </span>
           <button
             type="button"
             className="button-secondary"
+            style={{ marginLeft: 'auto' }}
             disabled={stoppingId === activeRun.runId}
             onClick={() => stopActive(activeRun)}
           >
-            {stoppingId === activeRun.runId ? 'Stopping...' : 'Stop that run'}
+            {stoppingId === activeRun.runId ? 'Stopping...' : 'Stop active run'}
           </button>
-        </p>
-      ) : null}
-
-      <label className="field">
-        <span className="field-label">Account</span>
-        <span className="field-help">The API key stays on the server.</span>
-        <TypeSelect
-          label="Account"
-          value={accountId}
-          options={accounts.map((account) => ({ id: account.id, label: account.name }))}
-          onChange={setAccountId}
-        />
-      </label>
-
-      <ol className="catalog-steps" aria-label="Catalog questions">
-        {visibleSteps.map((item, index) => (
-          <li key={item.id} data-state={item.id === stepId ? 'current' : index < stepIndex ? 'done' : 'upcoming'}>
-            <span className="catalog-step-bar" />
-            <span className="catalog-step-index">{index + 1}</span>
-            {item.label}
-          </li>
-        ))}
-      </ol>
-
-      <p className="catalog-step-kicker">Question {stepIndex + 1} of {visibleSteps.length} · {visibleSteps[stepIndex]?.title}</p>
-
-      {stepId === 'keyword' ? (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          {/* Optimization 4: Scrape Mode Toggle */}
-          <div style={{ display: 'flex', gap: 8 }}>
-            <button
-              type="button"
-              onClick={() => setScrapeMode('keyword')}
-              style={{
-                padding: '7px 14px',
-                borderRadius: 8,
-                fontSize: 12.5,
-                fontWeight: 700,
-                background: scrapeMode === 'keyword' ? '#10756F' : '#F1F5F9',
-                color: scrapeMode === 'keyword' ? '#FFFFFF' : '#475569',
-                border: 'none',
-                cursor: 'pointer',
-              }}
-            >
-              By Category / Keyword
-            </button>
-            <button
-              type="button"
-              onClick={() => setScrapeMode('asins')}
-              style={{
-                padding: '7px 14px',
-                borderRadius: 8,
-                fontSize: 12.5,
-                fontWeight: 700,
-                background: scrapeMode === 'asins' ? '#10756F' : '#F1F5F9',
-                color: scrapeMode === 'asins' ? '#FFFFFF' : '#475569',
-                border: 'none',
-                cursor: 'pointer',
-              }}
-            >
-              ⚡ Multi-ASIN Batch (Paste List)
-            </button>
-          </div>
-
-          {scrapeMode === 'asins' ? (
-            <label className="field">
-              <span className="field-label">Paste Amazon ASINs (Comma or line separated)</span>
-              <span className="field-help">Paste up to 50 ASINs (e.g. B0D6Y4MDLY, B0D4F77ZLB, B0DGX67T1L).</span>
-              <textarea
-                rows={4}
-                value={keyword}
-                onChange={(event) => setKeyword(event.target.value)}
-                placeholder="B0D6Y4MDLY&#10;B0D4F77ZLB&#10;B0DGX67T1L"
-                style={{ fontFamily: 'monospace', fontSize: 13, padding: 10, borderRadius: 8, border: '1px solid #CCECE8' }}
-                autoFocus
-              />
-            </label>
-          ) : (
-            <label className="field">
-              <span className="field-label">Category to scrape</span>
-              <span className="field-help">For example Serum or Face Wash. This is the Amazon search.</span>
-              <input value={keyword} onChange={(event) => setKeyword(event.target.value)} placeholder="sunscreen" autoFocus />
-            </label>
-          )}
         </div>
       ) : null}
 
-      {stepId === 'brand' ? (
-        <label className="field">
-          <span className="field-label">Optional brand filter</span>
-          <span className="field-help">Press Continue with this empty to use all brands. For example L&apos;Oreal or Minimalist.</span>
-          <input value={brand} onChange={(event) => setBrand(event.target.value)} placeholder="e.g. L'Oreal, Minimalist" autoFocus />
-        </label>
-      ) : null}
+      <div className="catalog-new-main">
+        {/* Card 1: Source & Seller */}
+        <section className="catalog-card">
+          <div className="catalog-card-head">
+            <h2>1. Amazon Source &amp; Seller</h2>
+            <div className="catalog-seg" role="tablist" aria-label="Scrape mode">
+              <button
+                type="button"
+                className={scrapeMode === 'keyword' ? 'is-on' : ''}
+                onClick={() => setScrapeMode('keyword')}
+              >
+                Keyword Search
+              </button>
+              <button
+                type="button"
+                className={scrapeMode === 'asins' ? 'is-on' : ''}
+                onClick={() => setScrapeMode('asins')}
+              >
+                Paste ASINs
+              </button>
+            </div>
+          </div>
 
-      {stepId === 'category' ? (
-        <fieldset className="catalog-choice">
-          <legend className="field-label">Ozon category to push to</legend>
-          <div className="catalog-option-list">
-            {PRESETS.map((item) => (
-              <label key={item.id}>
-                <input type="radio" name="ozon-category" checked={choice === item.id} onChange={() => { setChoice(item.id); setCategory(item); }} />
-                {item.label}
-              </label>
-            ))}
-            <label>
-              <input type="radio" name="ozon-category" checked={choice === 'search'} onChange={() => setChoice('search')} />
-              <span>Search Ozon categories{picked ? `: ${picked.label}` : ''}</span>
+          <div className="catalog-grid-2">
+            <label className="field">
+              <span className="field-label">Target Ozon Account</span>
+              <TypeSelect
+                label="Account"
+                value={accountId}
+                options={accounts.map((account) => ({ id: account.id, label: account.name }))}
+                onChange={setAccountId}
+              />
             </label>
-            <label>
-              <input type="radio" name="ozon-category" checked={choice === 'custom'} onChange={() => setChoice('custom')} />
-              Enter custom ids
+
+            <label className="field">
+              <span className="field-label">Brand Filter <small style={{ fontWeight: 400, color: '#64748B' }}>(optional)</small></span>
+              <input
+                value={brand}
+                onChange={(event) => setBrand(event.target.value)}
+                placeholder="e.g. Minimalist, L'Oreal (leave blank for all)"
+              />
             </label>
           </div>
+
+          {scrapeMode === 'asins' ? (
+            <label className="field" style={{ marginTop: 14 }}>
+              <span className="field-label">Amazon ASINs (comma or newline separated)</span>
+              <textarea
+                rows={3}
+                value={keyword}
+                onChange={(event) => setKeyword(event.target.value)}
+                placeholder="B0D6Y4MDLY, B0D4F77ZLB, B0DGX67T1L"
+                style={{ fontFamily: 'monospace', fontSize: 13 }}
+              />
+            </label>
+          ) : (
+            <label className="field" style={{ marginTop: 14 }}>
+              <span className="field-label">Amazon Search Keyword</span>
+              <input
+                value={keyword}
+                onChange={(event) => setKeyword(event.target.value)}
+                placeholder="e.g. sunscreen, vitamin c serum, face wash"
+                autoFocus
+              />
+            </label>
+          )}
+        </section>
+
+        {/* Card 2: Ozon Category */}
+        <section className="catalog-card">
+          <div className="catalog-card-head">
+            <h2>2. Target Ozon Category</h2>
+            {activeCategory ? (
+              <span className="catalog-cat-badge">{activeCategory.label}</span>
+            ) : null}
+          </div>
+
+          <div className="catalog-pill-row">
+            {PRESETS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={`catalog-pill${choice === item.id ? ' is-on' : ''}`}
+                onClick={() => { setChoice(item.id); setCategory(item); }}
+              >
+                {item.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              className={`catalog-pill${choice === 'search' ? ' is-on' : ''}`}
+              onClick={() => setChoice('search')}
+            >
+              Search all categories
+            </button>
+            <button
+              type="button"
+              className={`catalog-pill${choice === 'custom' ? ' is-on' : ''}`}
+              onClick={() => setChoice('custom')}
+            >
+              Custom IDs
+            </button>
+          </div>
+
           {choice === 'search' ? (
-            <div className="catalog-follow">
-              <label className="field">
-                <span className="field-label">Search</span>
-                <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Face Cream" aria-label="Search Ozon categories" autoFocus />
-              </label>
-              <label className="field">
-                <span className="field-label">Select a category</span>
-                <select
-                  aria-label="Category"
-                  value={picked ? `${picked.catId}:${picked.typeId}` : ''}
-                  onChange={(event) => {
-                    const next = event.target.value;
-                    const item = results.find((row) => `${row.catId}:${row.typeId}` === next)
-                      || (picked && `${picked.catId}:${picked.typeId}` === next ? picked : null);
-                    if (!item) return;
-                    setPicked(item);
-                    setCategory(item);
-                  }}
-                >
-                  <option value="">
-                    {searching
-                      ? 'Searching…'
-                      : (searchNote || (results.length ? 'Choose from the list' : (query.trim().length < 2 ? 'Type at least 2 letters' : 'No categories yet')))}
-                  </option>
-                  {results.map((item) => (
-                    <option key={`${item.catId}:${item.typeId}`} value={`${item.catId}:${item.typeId}`}>
-                      {item.label}
+            <div className="catalog-subpanel">
+              <div className="catalog-grid-2">
+                <label className="field">
+                  <span className="field-label">Search Ozon Category</span>
+                  <input
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Type at least 2 letters, e.g. Face Cream"
+                    autoFocus
+                  />
+                </label>
+                <label className="field">
+                  <span className="field-label">Select Matching Category</span>
+                  <select
+                    aria-label="Category"
+                    value={picked ? `${picked.catId}:${picked.typeId}` : ''}
+                    onChange={(event) => {
+                      const next = event.target.value;
+                      const item = results.find((row) => `${row.catId}:${row.typeId}` === next)
+                        || (picked && `${picked.catId}:${picked.typeId}` === next ? picked : null);
+                      if (!item) return;
+                      setPicked(item);
+                      setCategory(item);
+                    }}
+                  >
+                    <option value="">
+                      {searching
+                        ? 'Searching...'
+                        : (searchNote || (results.length ? 'Choose a category' : (query.trim().length < 2 ? 'Type to search' : 'No matches')))}
                     </option>
-                  ))}
-                  {picked && !results.some((item) => item.catId === picked.catId && item.typeId === picked.typeId) ? (
-                    <option value={`${picked.catId}:${picked.typeId}`}>{picked.label}</option>
-                  ) : null}
-                </select>
-              </label>
-              {searching ? <p className="field-help">Searching the saved Ozon category list…</p> : null}
-              {searchNote ? <p className="field-help">{searchNote}</p> : null}
-              {picked ? (
-                <p className="catalog-selected">Selected: {picked.label}</p>
-              ) : null}
+                    {results.map((item) => (
+                      <option key={`${item.catId}:${item.typeId}`} value={`${item.catId}:${item.typeId}`}>
+                        {item.label}
+                      </option>
+                    ))}
+                    {picked && !results.some((item) => item.catId === picked.catId && item.typeId === picked.typeId) ? (
+                      <option value={`${picked.catId}:${picked.typeId}`}>{picked.label}</option>
+                    ) : null}
+                  </select>
+                </label>
+              </div>
             </div>
           ) : null}
+
           {choice === 'custom' ? (
-            <div className="catalog-follow">
+            <div className="catalog-subpanel catalog-grid-3">
               <label className="field">
-                <span className="field-label">Category id</span>
+                <span className="field-label">Category ID</span>
                 <input value={manualCatId} onChange={(event) => setManualCatId(event.target.value)} inputMode="numeric" placeholder="17028991" />
               </label>
               <label className="field">
-                <span className="field-label">Type id</span>
+                <span className="field-label">Type ID</span>
                 <input value={manualTypeId} onChange={(event) => setManualTypeId(event.target.value)} inputMode="numeric" placeholder="93897" />
               </label>
               <label className="field">
@@ -567,190 +509,210 @@ export default function NewRunForm({ accounts, activeRun = null }) {
               </label>
             </div>
           ) : null}
-        </fieldset>
-      ) : null}
+        </section>
 
-      {stepId === 'count' ? (
-        <div className="catalog-choice">
-          <h2 className="catalog-question">How many products should this scrape collect?</h2>
-          <p className="field-help">Click the box, then type how many new products to keep. Products already in the catalog are skipped, and the scrape continues until this many new ones are found.</p>
-          <label className="field" htmlFor="product-count">
-            <span className="field-label">Number of products</span>
-            <input
-              id="product-count"
-              className="catalog-count-input"
-              type="text"
-              inputMode="numeric"
-              autoComplete="off"
-              value={skipProductLimit ? '' : productCount}
-              placeholder="Type a number, for example 20"
-              disabled={skipProductLimit}
-              onFocus={(event) => event.target.select()}
-              onChange={(event) => {
-                setSkipProductLimit(false);
-                setProductCount(event.target.value.replace(/[^\d]/g, ''));
-              }}
-              autoFocus
-            />
-          </label>
-          <label className="catalog-skip">
-            <input type="checkbox" checked={skipProductLimit} onChange={(event) => setSkipProductLimit(event.target.checked)} />
-            <span>
-              <span className="field-label">Skip</span>
-              <span className="field-help">Do not set a limit. Keep every matching product on the pages you choose.</span>
-            </span>
-          </label>
-        </div>
-      ) : null}
-
-      {stepId === 'conditions' ? (
-        <div className="catalog-condition-stack">
-          <h2 className="catalog-question">Which conditions should this scrape use?</h2>
-          <p className="field-help">Nothing is selected at the start, and none of these are required. Leave a box off to ignore that rule.</p>
-          <fieldset className="catalog-condition" disabled={!settingsReady}>
-            <legend>Weight</legend>
-            <p className="field-help">Optional. Leave every box off to keep every weight.</p>
-            <div className="catalog-checks">
-              {WEIGHT_BANDS.map((band) => (
-                <label key={band.id}>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(weightBands[band.id])}
-                    onChange={(event) => setWeightBands((current) => ({ ...current, [band.id]: event.target.checked }))}
-                  />
-                  <span>
-                    <span className="field-label">{band.label}</span>
-                    <span className="field-help">{band.help}</span>
-                  </span>
-                </label>
-              ))}
+        {/* Card 3: Optional Filters & Weight Rules */}
+        <section className="catalog-card">
+          <div className="catalog-card-head" style={{ marginBottom: showFilters ? 16 : 0 }}>
+            <div>
+              <h2>3. Weight &amp; Quality Filters <small style={{ fontWeight: 500, color: '#64748B' }}>(optional)</small></h2>
+              {!showFilters ? (
+                <p className="field-help" style={{ margin: '4px 0 0' }}>
+                  {activeFilterCount > 0 ? `${activeFilterCount} filter rule(s) active` : 'No restrictions active — all weights and ratings will be kept.'}
+                </p>
+              ) : null}
             </div>
-          </fieldset>
-          <fieldset className="catalog-condition" disabled={!settingsReady}>
-            <legend>Rating</legend>
-            <p className="field-help">Optional. Leave these off to keep every rating.</p>
-            <div className="catalog-checks catalog-checks-grid">
-              {RATING_CHOICES.map((item) => (
-                <label key={item.id}>
-                  <input
-                    type="radio"
-                    name="min-rating"
-                    checked={String(scrapeRules.minRating) === item.id}
-                    onChange={() => setScrapeRules((current) => ({ ...current, minRating: Number(item.id) }))}
-                  />
-                  <span className="field-label">{item.label}</span>
-                </label>
-              ))}
+            <button
+              type="button"
+              className="dash-outline"
+              style={{ padding: '6px 12px', fontSize: 12.5 }}
+              onClick={() => setShowFilters((v) => !v)}
+            >
+              {showFilters ? 'Hide filters' : 'Customize filters'}
+            </button>
+          </div>
+
+          {showFilters ? (
+            <div className="catalog-filters-stack">
+              <fieldset className="catalog-condition" disabled={!settingsReady}>
+                <legend>Allowed Weight Bands</legend>
+                <div className="catalog-checks-grid">
+                  {WEIGHT_BANDS.map((band) => (
+                    <label key={band.id}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(weightBands[band.id])}
+                        onChange={(event) => setWeightBands((current) => ({ ...current, [band.id]: event.target.checked }))}
+                      />
+                      <span>
+                        <span className="field-label">{band.label}</span>
+                        <span className="field-help">{band.help}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
+              <fieldset className="catalog-condition" disabled={!settingsReady}>
+                <legend>Minimum Star Rating</legend>
+                <div className="catalog-pill-row" style={{ marginBottom: 0 }}>
+                  {RATING_CHOICES.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`catalog-pill${String(scrapeRules.minRating || 0) === item.id ? ' is-on' : ''}`}
+                      onClick={() => setScrapeRules((current) => ({ ...current, minRating: Number(item.id) }))}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </fieldset>
+
+              <fieldset className="catalog-condition" disabled={!settingsReady}>
+                <legend>Listing Rules</legend>
+                <div className="catalog-checks-grid">
+                  {EXTRA_RULES.map((rule) => (
+                    <label key={rule.id}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(scrapeRules[rule.id])}
+                        onChange={(event) => setScrapeRules((current) => ({ ...current, [rule.id]: event.target.checked }))}
+                      />
+                      <span>
+                        <span className="field-label">{rule.label}</span>
+                        <span className="field-help">{rule.help}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+
+              <fieldset className="catalog-condition" disabled={!settingsReady}>
+                <legend>Custom Limit</legend>
+                <div className="catalog-grid-2">
+                  <label className="field">
+                    <span className="field-label">Condition</span>
+                    <select
+                      value={scrapeRules.custom?.kind || ''}
+                      onChange={(event) => setScrapeRules((current) => ({
+                        ...current,
+                        custom: { kind: event.target.value, amount: event.target.value ? current.custom?.amount || '' : '' },
+                      }))}
+                    >
+                      <option value="">None</option>
+                      {CUSTOM_CONDITIONS.map((item) => (
+                        <option key={item.id} value={item.id}>{item.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="field">
+                    <span className="field-label">
+                      Value {scrapeRules.custom?.kind ? `(${CUSTOM_CONDITIONS.find((c) => c.id === scrapeRules.custom.kind)?.unit || ''})` : ''}
+                    </span>
+                    <input
+                      inputMode="decimal"
+                      disabled={!scrapeRules.custom?.kind}
+                      value={scrapeRules.custom?.amount || ''}
+                      placeholder="e.g. 500"
+                      onChange={(event) => setScrapeRules((current) => ({
+                        ...current,
+                        custom: { ...current.custom, amount: event.target.value.replace(/[^\d.]/g, '') },
+                      }))}
+                    />
+                  </label>
+                </div>
+              </fieldset>
             </div>
-          </fieldset>
-          <fieldset className="catalog-condition" disabled={!settingsReady}>
-            <legend>Other conditions</legend>
-            <p className="field-help">Tick a condition to apply it. Leave it off to ignore that rule.</p>
-            <div className="catalog-checks">
-              {EXTRA_RULES.map((rule) => (
-                <label key={rule.id}>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(scrapeRules[rule.id])}
-                    onChange={(event) => setScrapeRules((current) => ({ ...current, [rule.id]: event.target.checked }))}
-                  />
-                  <span>
-                    <span className="field-label">{rule.label}</span>
-                    <span className="field-help">{rule.help}</span>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-          <fieldset className="catalog-condition" disabled={!settingsReady}>
-            <legend>Custom condition</legend>
-            <p className="field-help">Optional. Choose what to limit and enter how much. For example weight at most 750 grams, or price at least 200 INR.</p>
-            <div className="catalog-custom">
-              <label className="field">
-                <span className="field-label">What</span>
-                <TypeSelect
-                  label="Condition"
-                  value={scrapeRules.custom?.kind || ''}
-                  options={[{ id: '', label: 'Nothing selected' }, ...CUSTOM_CONDITIONS.map((item) => ({ id: item.id, label: item.label }))]}
-                  onChange={(next) => setScrapeRules((current) => ({
-                    ...current,
-                    custom: { kind: next, amount: next ? current.custom?.amount || '' : '' },
-                  }))}
-                />
-              </label>
-              <label className="field">
-                <span className="field-label">How much{scrapeRules.custom?.kind ? ` (${CUSTOM_CONDITIONS.find((item) => item.id === scrapeRules.custom.kind)?.unit})` : ''}</span>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  inputMode="decimal"
-                  placeholder="750"
-                  value={scrapeRules.custom?.amount || ''}
-                  disabled={!scrapeRules.custom?.kind}
-                  onChange={(event) => setScrapeRules((current) => ({
-                    ...current,
-                    custom: { kind: current.custom?.kind || '', amount: event.target.value },
-                  }))}
-                />
-              </label>
-            </div>
-          </fieldset>
-        </div>
-      ) : null}
-
-      {stepId === 'progress' ? (
-        <div className="field">
-          <span className="field-label">{progressNote}</span>
-          {progressFound ? (
-            <div className="catalog-brand-list">
-              <button type="button" data-selected={!skipScrape && Number(startPage) === lastPage + 1 ? 'true' : 'false'} onClick={() => { setSkipScrape(false); setStartPage(String(lastPage + 1)); }}>
-                Resume from page {lastPage + 1}
-              </button>
-              <button type="button" data-selected={!skipScrape && Number(startPage) === 1 ? 'true' : 'false'} onClick={() => { setSkipScrape(false); setStartPage('1'); }}>
-                Start fresh from page 1
-              </button>
-              <button type="button" data-selected={skipScrape ? 'true' : 'false'} onClick={() => setSkipScrape(true)}>
-                Skip scraping and push existing items
-              </button>
-            </div>
-          ) : (
-            <label className="field">
-              <span className="field-help">Type the page number. Type 0 to skip scraping.</span>
-              <input id="start-page" type="text" inputMode="numeric" value={startPage} onFocus={(event) => event.target.select()} onChange={(event) => { const next = event.target.value.replace(/[^\d]/g, ''); setStartPage(next); setSkipScrape(Number(next) === 0); }} autoFocus />
-            </label>
-          )}
-        </div>
-      ) : null}
-
-      {stepId === 'price' ? (
-        <label className="field">
-          <span className="field-label">Old price multiplier</span>
-          <span className="field-help">For example 2.0 for a 50% discount label.</span>
-          <input type="number" min="1" step="0.1" value={oldPriceMultiplier} onChange={(event) => setOldPriceMultiplier(event.target.value)} autoFocus />
-        </label>
-      ) : null}
-
-      {stepId === 'pages' ? (
-        <label className="field">
-          <span className="field-label">How many pages to scrape in this batch?</span>
-          <span className="field-help">Type 0 to skip scraping and push products already saved.</span>
-          <input type="number" min="0" max="10" value={pages} onChange={(event) => setPages(event.target.value)} autoFocus />
-        </label>
-      ) : null}
-
-      {error ? <p className="login-error" role="alert">{error}</p> : null}
-
-      <div className="dash-actions">
-        {stepIndex > 0 ? (
-          <button type="button" className="button-secondary" onClick={() => { setError(''); setStepId(visibleSteps[Math.max(0, visibleSteps.findIndex((step) => step.id === stepId) - 1)].id); }}>
-            Back
-          </button>
-        ) : null}
-        <button type="submit" className="dash-primary" disabled={blocked}>
-          {starting ? 'Starting…' : (stepId === 'pages' || (stepId === 'price' && skipScrape) ? 'Scrape and preview' : 'Continue')}
-        </button>
+          ) : null}
+        </section>
       </div>
+
+      {/* Right Column: Batch, Pricing & Launch */}
+      <aside className="catalog-new-side">
+        <section className="catalog-card">
+          <h2>Batch &amp; Pricing</h2>
+          <div className="catalog-side-fields">
+            <div className="field">
+              <span className="field-label">Products to collect</span>
+              <input
+                inputMode="numeric"
+                value={skipProductLimit ? '' : productCount}
+                placeholder="e.g. 20"
+                disabled={skipProductLimit}
+                onChange={(event) => {
+                  setSkipProductLimit(false);
+                  setProductCount(event.target.value.replace(/[^\d]/g, ''));
+                }}
+              />
+              <label className="catalog-inline-check">
+                <input type="checkbox" checked={skipProductLimit} onChange={(event) => setSkipProductLimit(event.target.checked)} />
+                <span>No limit (keep all matching items)</span>
+              </label>
+            </div>
+
+            <div className="field">
+              <span className="field-label">Pages to scrape (1–10)</span>
+              <input
+                inputMode="numeric"
+                value={skipScrape ? '0' : pages}
+                placeholder="3"
+                disabled={skipScrape}
+                onChange={(event) => setPages(event.target.value.replace(/[^\d]/g, ''))}
+              />
+              <label className="catalog-inline-check">
+                <input type="checkbox" checked={skipScrape} onChange={(event) => setSkipScrape(event.target.checked)} />
+                <span>Skip scraping (use saved catalog only)</span>
+              </label>
+            </div>
+
+            <div className="catalog-grid-2">
+              <label className="field">
+                <span className="field-label">Start page</span>
+                <input
+                  inputMode="numeric"
+                  value={startPage}
+                  disabled={skipScrape}
+                  onChange={(event) => setStartPage(event.target.value.replace(/[^\d]/g, ''))}
+                />
+              </label>
+              <label className="field">
+                <span className="field-label">Old price multiplier</span>
+                <input
+                  inputMode="decimal"
+                  value={oldPriceMultiplier}
+                  onChange={(event) => setOldPriceMultiplier(event.target.value.replace(/[^\d.]/g, ''))}
+                />
+              </label>
+            </div>
+
+            {progressFound && progressNote ? (
+              <p className="catalog-progress-hint">
+                Previously scraped through page {lastPage}. Suggested start page: {Number(lastPage) + 1}.
+              </p>
+            ) : null}
+          </div>
+        </section>
+
+        <section className="catalog-card catalog-launch-card">
+          <h3>Run Summary</h3>
+          <dl className="catalog-summary-dl">
+            <div><dt>Account</dt><dd>{activeAccount}</dd></div>
+            <div><dt>Source</dt><dd>{keyword.trim() ? (scrapeMode === 'asins' ? 'ASIN batch' : keyword.trim()) : 'Not set'}</dd></div>
+            <div><dt>Ozon Category</dt><dd>{activeCategory?.label || 'Not selected'}</dd></div>
+            <div><dt>Batch</dt><dd>{skipScrape ? 'Saved only' : `${pages || 3} page(s)`} · {skipProductLimit ? 'No limit' : `${productCount || 20} max`}</dd></div>
+          </dl>
+
+          {error ? <p className="notice notice-error" role="alert" style={{ marginBottom: 12 }}>{error}</p> : null}
+
+          <button type="submit" className="dash-primary catalog-launch-btn" disabled={starting || !settingsReady}>
+            {starting ? 'Starting run...' : 'Start Scraping & Preview'}
+          </button>
+          <p className="field-help" style={{ textAlign: 'center', margin: '8px 0 0' }}>
+            You will preview translated titles &amp; USD prices before anything is pushed to Ozon.
+          </p>
+        </section>
+      </aside>
     </form>
   );
 }

@@ -17,11 +17,16 @@ export default async function NewCatalogRunPage() {
   const active = runs.find((run) => run.status === 'pending' || run.status === 'running');
 
   return (
-    <div>
-      <header className="page-head">
-        <h1>New scraping run</h1>
+    <div className="catalog-new-page">
+      <p className="crumbs">
+        <a href="/catalog">Product Scraping</a>
+        <span>/</span>
+        <strong>New Run</strong>
+      </p>
+      <header className="page-head" style={{ marginBottom: 20 }}>
+        <h1>New Scraping Run</h1>
         <p className="page-lead">
-          Fill in the run one step at a time. Scraping and the Ozon push stay in the job runner.
+          Configure your Amazon search, target Ozon category, and batch limits — then preview before pushing.
         </p>
       </header>
       {accounts.length === 0 ? (
