@@ -214,28 +214,37 @@ export async function ozonPost(url, body, headers = {}, timeoutMs = 30_000) {
     throw error;
   }
 
-  await pace(clientId);
-  try {
-    const response = await sendOnce(url, body, headers, timeoutMs);
-    if (response.status === 429) throw rateLimitError(clientId);
-    return response;
-  } catch (error) {
-    if (error.ozonExhausted) throw error;
-    const retryable = /ECONNRESET|timed out|Incomplete response|EPIPE|socket/i.test(error.message || '');
-    if (!retryable) throw error;
-
-    announce('Connection to Ozon dropped. Waiting 8 seconds, then trying once more.');
-    await sleep(8_000);
-    const stillPaused = ozonPauseReason(clientId);
-    if (stillPaused) {
-      const blocked = new Error(stillPaused);
-      blocked.ozonExhausted = true;
-      blocked.status = 429;
-      throw blocked;
+  const maxAttempts = 3;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    if (attempt > 1) {
+      const stillPaused = ozonPauseReason(clientId);
+      if (stillPaused) {
+        const blocked = new Error(stillPaused);
+        blocked.ozonExhausted = true;
+        blocked.status = 429;
+        throw blocked;
+      }
     }
+
     await pace(clientId);
-    const response = await sendOnce(url, body, headers, timeoutMs);
-    if (response.status === 429) throw rateLimitError(clientId);
-    return response;
+    try {
+      const response = await sendOnce(url, body, headers, timeoutMs);
+      if (response.status === 429) throw rateLimitError(clientId);
+      if ((response.status === 502 || response.status === 503 || response.status === 504) && attempt < maxAttempts) {
+        const waitSec = attempt * 6;
+        announce(`Ozon returned HTTP ${response.status}. Waiting ${waitSec} seconds, then retrying (${attempt}/${maxAttempts - 1}).`);
+        await sleep(waitSec * 1000);
+        continue;
+      }
+      return response;
+    } catch (error) {
+      if (error.ozonExhausted) throw error;
+      const retryable = /ECONNRESET|timed out|Incomplete response|EPIPE|socket/i.test(error.message || '');
+      if (!retryable || attempt >= maxAttempts) throw error;
+
+      const waitSec = attempt * 8;
+      announce(`Connection to Ozon dropped. Waiting ${waitSec} seconds, then retrying (${attempt}/${maxAttempts - 1}).`);
+      await sleep(waitSec * 1000);
+    }
   }
 }
