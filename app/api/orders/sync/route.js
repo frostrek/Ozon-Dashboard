@@ -27,6 +27,8 @@ export async function POST(request) {
       mode: body.mode === 'historical' ? 'historical' : 'current',
       from: body.from || '',
       to: body.to || '',
+      fromTime: body.fromTime || '',
+      toTime: body.toTime || '',
     });
     return NextResponse.json(result);
   } catch (error) {

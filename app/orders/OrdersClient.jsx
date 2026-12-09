@@ -8,6 +8,7 @@ import { replaceQuery } from '../lib/replaceQuery';
 const STATUS_LABEL = {
   AWAITING_PACKAGING: 'Awaiting Packaging',
   AWAITING_DELIVERY:  'Awaiting Shipping',
+  'AWAITING_PACKAGING,AWAITING_DELIVERY': 'Packaging & Shipping',
   IN_TRANSIT:         'In Transit',
   DELIVERED:          'Delivered',
   CANCELLED:          'Cancelled',
@@ -462,7 +463,7 @@ function Row({ label, value }) {
   );
 }
 
-export default function OrdersClient({ orders, statusCounts, accounts, currentStatus, currentAccount, currentDate, currentFrom = '', currentTo = '', currentSearch, filteredCount = 0 }) {
+export default function OrdersClient({ orders, statusCounts, accounts, currentStatus, currentAccount, currentDate, currentFrom = '', currentTo = '', currentFromTime = '', currentToTime = '', currentSearch, filteredCount = 0 }) {
   const router = useRouter();
   const [selected, setSelected] = useState(null);
   const [statusOverrides, setStatusOverrides] = useState({});
@@ -474,6 +475,8 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
   const [dateFilter, setDateFilter] = useState(currentDate || 'today');
   const [fromDate, setFromDate] = useState(currentFrom || '');
   const [toDate, setToDate] = useState(currentTo || '');
+  const [fromTime, setFromTime] = useState(currentFromTime || '');
+  const [toTime, setToTime] = useState(currentToTime || '');
   const [tempFromDate, setTempFromDate] = useState(currentFrom || '');
   const [tempToDate, setTempToDate] = useState(currentTo || '');
   const [showCustomDate, setShowCustomDate] = useState(false);
@@ -519,10 +522,54 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
     }
   }
 
+  function matchesActiveStatus(nextStatus) {
+    if (!statusFilter || statusFilter === 'ALL') return true;
+    const allowed = String(statusFilter).split(',').map((s) => s.trim()).filter(Boolean);
+    return allowed.includes(nextStatus);
+  }
+
+  function applyMovedOrders(movedRows) {
+    if (!Array.isArray(movedRows) || !movedRows.length) return;
+    const byId = new Map(visibleOrders.map((o) => [o.id, o]));
+    setCounts((prev) => {
+      const next = { ...prev };
+      for (const row of movedRows) {
+        const oldStatus = byId.get(row.id)?.status;
+        if (oldStatus && oldStatus !== row.status) {
+          if (typeof next[oldStatus] === 'number') next[oldStatus] = Math.max(0, next[oldStatus] - 1);
+          if (typeof next[row.status] === 'number') next[row.status] = next[row.status] + 1;
+        }
+      }
+      return next;
+    });
+
+    const toRemove = movedRows.filter((row) => !matchesActiveStatus(row.status)).map((row) => row.id);
+    if (toRemove.length > 0) {
+      toRemove.forEach((id) => scroll.removeByKey(id));
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        toRemove.forEach((id) => next.delete(id));
+        return next;
+      });
+    }
+
+    const toOverride = movedRows.filter((row) => matchesActiveStatus(row.status));
+    if (toOverride.length > 0) {
+      setStatusOverrides((current) => {
+        const next = { ...current };
+        for (const row of toOverride) {
+          const order = byId.get(row.id);
+          if (!order) continue;
+          next[row.id] = { ...order, status: row.status, _parsed: { ...order._parsed, status: row.ozonStatus } };
+        }
+        return next;
+      });
+    }
+  }
+
   // Suggestion 3: Single-Click Quick Status Movement with confirmation safeguard
   async function quickMoveStatus(order, targetStatus) {
     if (movingRowId) return;
-    const actionLabel = targetStatus === 'awaiting_deliver' ? 'Pack' : 'Ship';
     const confirmMessage = targetStatus === 'awaiting_deliver'
       ? `Pack order "${order.posting_number}"?\n\nThis will mark the order as Packed and move it to "Awaiting Shipping" on Ozon so you can print the thermal shipping label.`
       : `Ship order "${order.posting_number}"?\n\nThis will mark the order as In Transit on Ozon.`;
@@ -540,6 +587,9 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
       if (!res.ok || (data.failed && data.failed.length > 0)) {
         throw new Error(data.failed?.[0]?.error || data.error || 'Status update failed');
       }
+      if (Array.isArray(data.updated) && data.updated.length > 0) {
+        applyMovedOrders(data.updated);
+      }
       setStatusNote(`✓ Updated order ${order.posting_number} to ${TARGET_LABEL[targetStatus] || targetStatus}`);
       router.refresh();
     } catch (err) {
@@ -553,13 +603,15 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
   const [savingOrderPdf, setSavingOrderPdf] = useState(false);
   const [showHistoricalModal, setShowHistoricalModal] = useState(false);
   const [histFrom, setHistFrom] = useState(() => {
-    const d = new Date(Date.now() + 330 * 60 * 1000 - 7 * 24 * 60 * 60 * 1000);
-    return d.toISOString().slice(0, 10);
-  });
-  const [histTo, setHistTo] = useState(() => {
     const d = new Date(Date.now() + 330 * 60 * 1000 - 24 * 60 * 60 * 1000);
     return d.toISOString().slice(0, 10);
   });
+  const [histTo, setHistTo] = useState(() => {
+    const d = new Date(Date.now() + 330 * 60 * 1000);
+    return d.toISOString().slice(0, 10);
+  });
+  const [histFromTime, setHistFromTime] = useState('10:30');
+  const [histToTime, setHistToTime] = useState('10:30');
   const syncInFlightRef = useRef(false);
 
   function syncDateRange() {
@@ -575,7 +627,7 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
     return { from: '', to: '' };
   }
 
-  async function syncWithOzon({ silent = false, modeOverride, fromOverride, toOverride } = {}) {
+  async function syncWithOzon({ silent = false, modeOverride, fromOverride, toOverride, fromTimeOverride, toTimeOverride } = {}) {
     if (syncInFlightRef.current) return;
     syncInFlightRef.current = true;
     if (!silent) setRefreshing(true);
@@ -584,6 +636,8 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
       const fallbackRange = syncDateRange();
       const from = fromOverride !== undefined ? fromOverride : fallbackRange.from;
       const to = toOverride !== undefined ? toOverride : fallbackRange.to;
+      const fTime = fromTimeOverride !== undefined ? fromTimeOverride : (dateFilter === 'custom' ? fromTime : '');
+      const tTime = toTimeOverride !== undefined ? toTimeOverride : (dateFilter === 'custom' ? toTime : '');
       const res = await fetch('/api/orders/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -592,6 +646,8 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
           mode,
           from,
           to,
+          fromTime: fTime,
+          toTime: tTime,
         }),
       });
       const data = await res.json().catch(() => ({}));
@@ -600,7 +656,7 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
           setPdfError(data.errors.join(' | '));
         } else if (!silent && typeof data.synced === 'number') {
           setPdfError('');
-          setStatusNote(`✓ Synced ${data.synced} order${data.synced === 1 ? '' : 's'} from Ozon (${mode === 'historical' ? 'Awaiting Shipping' : 'Today'}).`);
+          setStatusNote(`✓ Synced ${data.synced} order${data.synced === 1 ? '' : 's'} from Ozon (${mode === 'historical' ? 'Packaging & Shipping' : 'Today'}).`);
         }
         await scroll.refresh();
       } else if (!silent) {
@@ -619,16 +675,20 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
     if (!histFrom || !histTo || histFrom > histTo || refreshing) return;
     setShowHistoricalModal(false);
     applyFilters({
-      status: 'AWAITING_DELIVERY',
+      status: 'AWAITING_PACKAGING,AWAITING_DELIVERY',
       date: 'custom',
       from: histFrom,
       to: histTo,
+      fromTime: histFromTime,
+      toTime: histToTime,
     });
     await syncWithOzon({
       silent: false,
       modeOverride: 'historical',
       fromOverride: histFrom,
       toOverride: histTo,
+      fromTimeOverride: histFromTime,
+      toTimeOverride: histToTime,
     });
   }
 
@@ -648,7 +708,7 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
   const scroll = useBatchScroll({
     initialItems: orders,
     initialTotal: filteredCount,
-    resetKey: `${statusFilter}|${accountFilter}|${dateFilter}|${fromDate}|${toDate}|${searchFilter}`,
+    resetKey: `${statusFilter}|${accountFilter}|${dateFilter}|${fromDate}|${toDate}|${fromTime}|${toTime}|${searchFilter}`,
     pageMode: false,
     loadPage: async (page) => {
       const params = new URLSearchParams({
@@ -659,6 +719,8 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
         date: dateFilter || 'all',
         from: dateFilter === 'custom' ? (fromDate || '') : '',
         to: dateFilter === 'custom' ? (toDate || '') : '',
+        fromTime: dateFilter === 'custom' ? (fromTime || '') : '',
+        toTime: dateFilter === 'custom' ? (toTime || '') : '',
         q: searchFilter || '',
       });
       let response = await fetch(`/api/orders?${params}`, { cache: 'no-store' });
@@ -681,10 +743,14 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
       if (patch.date !== 'custom') {
         setFromDate('');
         setToDate('');
+        setFromTime('');
+        setToTime('');
       }
     }
     if (patch.from !== undefined) setFromDate(patch.from);
     if (patch.to !== undefined) setToDate(patch.to);
+    if (patch.fromTime !== undefined) setFromTime(patch.fromTime);
+    if (patch.toTime !== undefined) setToTime(patch.toTime);
     if (patch.q != null) setSearchFilter(patch.q);
   }
 
@@ -694,6 +760,8 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
     setDateFilter('today');
     setFromDate('');
     setToDate('');
+    setFromTime('');
+    setToTime('');
     setSearchFilter('');
     setQuery('');
   }
@@ -732,9 +800,11 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
       date: dateFilter === 'today' ? '' : dateFilter,
       from: dateFilter === 'custom' ? fromDate : '',
       to: dateFilter === 'custom' ? toDate : '',
+      fromTime: dateFilter === 'custom' ? fromTime : '',
+      toTime: dateFilter === 'custom' ? toTime : '',
       q: searchFilter,
     });
-  }, [searchFilter, statusFilter, accountFilter, dateFilter, fromDate, toDate]);
+  }, [searchFilter, statusFilter, accountFilter, dateFilter, fromDate, toDate, fromTime, toTime]);
   
   const toggleAll = () => {
       const pageIds = visibleOrders.map((order) => order.id);
@@ -761,6 +831,8 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
       date: dateFilter || 'all',
       from: dateFilter === 'custom' ? (fromDate || '') : '',
       to: dateFilter === 'custom' ? (toDate || '') : '',
+      fromTime: dateFilter === 'custom' ? (fromTime || '') : '',
+      toTime: dateFilter === 'custom' ? (toTime || '') : '',
       q: searchFilter || '',
     };
   }
@@ -971,16 +1043,9 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
         setStatusChange({ ...statusChange, error: data.error || 'Ozon did not change the status.' });
         return;
       }
-      const byId = new Map(visibleOrders.map((order) => [order.id, order]));
-      setStatusOverrides((current) => {
-        const next = { ...current };
-        for (const row of data.updated || []) {
-          const order = byId.get(row.id);
-          if (!order) continue;
-          next[row.id] = { ...order, status: row.status, _parsed: { ...order._parsed, status: row.ozonStatus } };
-        }
-        return next;
-      });
+      if (Array.isArray(data.updated) && data.updated.length > 0) {
+        applyMovedOrders(data.updated);
+      }
       const firstFailure = data.failed?.[0];
       if (firstFailure) {
         const extra = data.failed.length > 1 ? ` ${data.failed.length} orders were not changed.` : '';
@@ -1513,25 +1578,50 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
       <OrderDrawer order={selected} onClose={() => setSelected(null)} onSaveOrderPdf={saveSingleOrderPdf} savingOrderPdf={savingOrderPdf} />
       {showHistoricalModal && (
         <div style={{ position:'fixed', inset:0, background:'rgba(15,23,42,0.45)', zIndex:120, display:'flex', alignItems:'center', justifyContent:'center', padding:'24px' }} onClick={() => setShowHistoricalModal(false)}>
-          <form onSubmit={submitHistoricalFetch} onClick={(e) => e.stopPropagation()} style={{ width:'min(420px, 100%)', background:'#fff', borderRadius:'12px', padding:'22px', boxShadow:'0 16px 40px rgba(0,0,0,0.18)' }}>
+          <form onSubmit={submitHistoricalFetch} onClick={(e) => e.stopPropagation()} style={{ width:'min(460px, 100%)', background:'#fff', borderRadius:'12px', padding:'22px', boxShadow:'0 16px 40px rgba(0,0,0,0.18)' }}>
             <p style={{ fontSize:'16px', fontWeight:700, color:'#0C5D58', marginBottom:'6px' }}>Fetch Historical Orders</p>
-            <p style={{ fontSize:'13px', color:'#475569', marginBottom:'16px' }}>Select a date range to retrieve historical orders from Awaiting Shipping.</p>
-            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'12px', marginBottom:'18px' }}>
+            <p style={{ fontSize:'13px', color:'#475569', marginBottom:'12px' }}>Fetch orders in <strong>Awaiting Packaging</strong> &amp; <strong>Awaiting Shipping</strong> for a date and time window.</p>
+            <div style={{ display:'flex', gap:'8px', marginBottom:'14px', flexWrap:'wrap' }}>
+              <button
+                type="button"
+                className="dash-outline"
+                style={{ fontSize:'12px', padding:'5px 10px' }}
+                onClick={() => {
+                  const y = new Date(Date.now() + 330 * 60 * 1000 - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+                  const t = new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
+                  setHistFrom(y);
+                  setHistFromTime('10:30');
+                  setHistTo(t);
+                  setHistToTime('10:30');
+                }}
+              >
+                Yesterday 10:30 AM → Today 10:30 AM
+              </button>
+            </div>
+            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'12px', marginBottom:'14px' }}>
               <div>
                 <label style={{ display:'block', fontSize:'12px', fontWeight:600, color:'#334155', marginBottom:'4px' }}>From Date</label>
                 <input type="date" required value={histFrom} onChange={(e) => setHistFrom(e.target.value)} style={{ width:'100%', padding:'8px 10px', border:'1px solid #CBD5E1', borderRadius:'8px', fontSize:'13px' }} />
               </div>
               <div>
+                <label style={{ display:'block', fontSize:'12px', fontWeight:600, color:'#334155', marginBottom:'4px' }}>From Time</label>
+                <input type="time" required value={histFromTime} onChange={(e) => setHistFromTime(e.target.value)} style={{ width:'100%', padding:'8px 10px', border:'1px solid #CBD5E1', borderRadius:'8px', fontSize:'13px' }} />
+              </div>
+              <div>
                 <label style={{ display:'block', fontSize:'12px', fontWeight:600, color:'#334155', marginBottom:'4px' }}>To Date</label>
                 <input type="date" required value={histTo} onChange={(e) => setHistTo(e.target.value)} style={{ width:'100%', padding:'8px 10px', border:'1px solid #CBD5E1', borderRadius:'8px', fontSize:'13px' }} />
               </div>
+              <div>
+                <label style={{ display:'block', fontSize:'12px', fontWeight:600, color:'#334155', marginBottom:'4px' }}>To Time</label>
+                <input type="time" required value={histToTime} onChange={(e) => setHistToTime(e.target.value)} style={{ width:'100%', padding:'8px 10px', border:'1px solid #CBD5E1', borderRadius:'8px', fontSize:'13px' }} />
+              </div>
             </div>
-            {histFrom && histTo && histFrom > histTo ? (
-              <p style={{ fontSize:'12px', color:'#B91C1C', marginBottom:'12px' }}>From Date must be on or before To Date.</p>
+            {histFrom && histTo && `${histFrom}T${histFromTime}` > `${histTo}T${histToTime}` ? (
+              <p style={{ fontSize:'12px', color:'#B91C1C', marginBottom:'12px' }}>Start date/time must be on or before end date/time.</p>
             ) : null}
             <div style={{ display:'flex', justifyContent:'flex-end', gap:'8px' }}>
               <button type="button" className="dash-outline" onClick={() => setShowHistoricalModal(false)}>Cancel</button>
-              <button type="submit" className="dash-primary" disabled={!histFrom || !histTo || histFrom > histTo || refreshing}>
+              <button type="submit" className="dash-primary" disabled={!histFrom || !histTo || `${histFrom}T${histFromTime}` > `${histTo}T${histToTime}` || refreshing}>
                 {refreshing ? 'Fetching...' : 'Fetch Historical Orders'}
               </button>
             </div>

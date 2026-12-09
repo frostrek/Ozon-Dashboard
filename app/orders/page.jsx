@@ -12,6 +12,8 @@ export default async function OrdersPage({ searchParams }) {
   const dateFilter = searchParams?.date || 'today';
   const fromFilter = searchParams?.from || '';
   const toFilter = searchParams?.to || '';
+  const fromTimeFilter = searchParams?.fromTime || '';
+  const toTimeFilter = searchParams?.toTime || '';
   const searchFilter = searchParams?.q || '';
 
   try {
@@ -24,6 +26,8 @@ export default async function OrdersPage({ searchParams }) {
         date: dateFilter,
         from: fromFilter,
         to: toFilter,
+        fromTime: fromTimeFilter,
+        toTime: toTimeFilter,
         q: searchFilter,
       }),
       orderStatusCounts(accountFilter),
@@ -51,6 +55,8 @@ export default async function OrdersPage({ searchParams }) {
         currentDate={dateFilter}
         currentFrom={fromFilter}
         currentTo={toFilter}
+        currentFromTime={fromTimeFilter}
+        currentToTime={toTimeFilter}
         currentSearch={searchFilter}
         filteredCount={data.filteredCount}
       />
