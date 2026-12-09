@@ -7,7 +7,7 @@ import { replaceQuery } from '../lib/replaceQuery';
 
 const STATUS_LABEL = {
   AWAITING_PACKAGING: 'Awaiting Packaging',
-  AWAITING_DELIVERY:  'Awaiting Delivery',
+  AWAITING_DELIVERY:  'Awaiting Shipping',
   IN_TRANSIT:         'In Transit',
   DELIVERED:          'Delivered',
   CANCELLED:          'Cancelled',
@@ -86,7 +86,7 @@ const OZON_NEXT = {
 };
 
 const TARGET_LABEL = {
-  awaiting_deliver: 'Awaiting Delivery',
+  awaiting_deliver: 'Awaiting Shipping',
   delivering: 'In Transit',
   delivered: 'Delivered',
   cancelled: 'Cancelled',
@@ -524,7 +524,7 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
     if (movingRowId) return;
     const actionLabel = targetStatus === 'awaiting_deliver' ? 'Pack' : 'Ship';
     const confirmMessage = targetStatus === 'awaiting_deliver'
-      ? `Pack order "${order.posting_number}"?\n\nThis will mark the order as Packed and move it to "Awaiting Delivery" on Ozon so you can print the thermal shipping label.`
+      ? `Pack order "${order.posting_number}"?\n\nThis will mark the order as Packed and move it to "Awaiting Shipping" on Ozon so you can print the thermal shipping label.`
       : `Ship order "${order.posting_number}"?\n\nThis will mark the order as In Transit on Ozon.`;
 
     if (!window.confirm(confirmMessage)) return;
@@ -701,7 +701,7 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
   const STATUS_TABS = [
     { key: 'ALL',                label: 'All Orders'         },
     { key: 'AWAITING_PACKAGING', label: 'Awaiting Packaging' },
-    { key: 'AWAITING_DELIVERY',  label: 'Awaiting Delivery'  },
+    { key: 'AWAITING_DELIVERY',  label: 'Awaiting Shipping'  },
     { key: 'IN_TRANSIT',         label: 'In Transit'         },
     { key: 'DELIVERED',          label: 'Delivered'          },
     { key: 'CANCELLED',          label: 'Cancelled'          },
@@ -1455,7 +1455,7 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
                             e.stopPropagation();
                             quickMoveStatus(order, 'awaiting_deliver');
                           }}
-                          title="Mark order as Packed and move to Awaiting Delivery"
+                          title="Mark order as Packed and move to Awaiting Shipping"
                         >
                           {movingRowId === order.id ? 'Packing...' : '📦 Pack'}
                         </button>
