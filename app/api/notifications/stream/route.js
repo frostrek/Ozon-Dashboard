@@ -1,4 +1,5 @@
 import { getLatestNotificationCursor, listOrderNotifications } from '../../../../lib/notifications/orderNotifications';
+import { getNotifLastSeenMs } from '../../../../lib/notifications/readState';
 import { requireApiSession } from '../../../../lib/rbac';
 
 export const dynamic = 'force-dynamic';
@@ -38,11 +39,14 @@ export async function GET(request) {
       request.signal?.addEventListener('abort', cleanup);
 
       try {
-        const initial = await listOrderNotifications(35, allowedAccountIds);
+        const [initial, lastSeenMs] = await Promise.all([
+          listOrderNotifications(35, allowedAccountIds),
+          getNotifLastSeenMs(session),
+        ]);
         lastCursor = initial.latestCursor;
-        send('init', initial);
+        send('init', { ...initial, lastSeenMs });
       } catch {
-        send('init', { notifications: [], latestCursor: '' });
+        send('init', { notifications: [], latestCursor: '', lastSeenMs: Date.now() - 24 * 60 * 60 * 1000 });
       }
 
       pollTimer = setInterval(async () => {
@@ -50,9 +54,12 @@ export async function GET(request) {
         try {
           const cursor = await getLatestNotificationCursor(allowedAccountIds);
           if (cursor && cursor !== lastCursor) {
-            const fresh = await listOrderNotifications(35, allowedAccountIds);
+            const [fresh, lastSeenMs] = await Promise.all([
+              listOrderNotifications(35, allowedAccountIds),
+              getNotifLastSeenMs(session),
+            ]);
             lastCursor = fresh.latestCursor || cursor;
-            send('update', fresh);
+            send('update', { ...fresh, lastSeenMs });
           }
         } catch {
           // Ignore transient DB poll errors; next tick retries cleanly.

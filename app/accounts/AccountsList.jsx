@@ -85,12 +85,11 @@ export default function AccountsList({ rows }) {
                   <td>
                     <div className="accounts-actions">
                       <Link
-                        className={`accounts-run${account.running ? ' is-busy' : ''}`}
-                        href={`/pipeline?accountId=${account.id}`}
-                        aria-disabled={account.running ? 'true' : undefined}
+                        className="accounts-run"
+                        href={`/orders?account=${account.id}`}
                       >
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>
-                        {account.running ? 'Running' : 'Run'}
+                        Orders
                       </Link>
                       <DeleteAccount id={account.id} name={account.name} />
                     </div>

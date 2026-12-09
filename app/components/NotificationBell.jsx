@@ -59,6 +59,13 @@ export default function NotificationBell() {
       if (Array.isArray(payload.notifications)) {
         setNotifications(payload.notifications);
       }
+      if (typeof payload.lastSeenMs === 'number' && payload.lastSeenMs > 0) {
+        setLastSeenMs((prev) => {
+          const next = Math.max(prev, payload.lastSeenMs);
+          try { localStorage.setItem(STORAGE_KEY, String(next)); } catch {}
+          return next;
+        });
+      }
     };
 
     const fetchFallback = async () => {
@@ -136,24 +143,30 @@ export default function NotificationBell() {
     return notifications.filter((item) => item.type === filter);
   }, [notifications, filter]);
 
+  const persistSeenAt = (tsMs) => {
+    setLastSeenMs(tsMs);
+    try {
+      localStorage.setItem(STORAGE_KEY, String(tsMs));
+    } catch {}
+    fetch('/api/notifications/read', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ seenAt: tsMs }),
+    }).catch(() => {});
+  };
+
   const markAllRead = () => {
     const newestMs = notifications.reduce(
       (max, item) => Math.max(max, new Date(item.changedAt).getTime() || 0),
       Date.now(),
     );
-    setLastSeenMs(newestMs);
-    try {
-      localStorage.setItem(STORAGE_KEY, String(newestMs));
-    } catch {}
+    persistSeenAt(newestMs);
   };
 
   const handleItemClick = (item) => {
     const itemMs = new Date(item.changedAt).getTime() || Date.now();
     if (itemMs > lastSeenMs) {
-      setLastSeenMs(itemMs);
-      try {
-        localStorage.setItem(STORAGE_KEY, String(itemMs));
-      } catch {}
+      persistSeenAt(itemMs);
     }
     setOpen(false);
     router.push(`/orders?q=${encodeURIComponent(item.postingNumber)}`);

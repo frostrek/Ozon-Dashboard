@@ -12939,3 +12939,14 @@ input[type="checkbox"]:disabled {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* Compact Recent orders table so Created/Amount fit without clipping */
+.dash-recent th,
+.dash-recent td {
+  padding: 9px 8px;
+  font-size: 12px;
+}
+
+.dash-recent th {
+  font-size: 10.5px;
+}

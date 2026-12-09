@@ -443,10 +443,9 @@ export default function AccountsClient({ rows, stats, action, saved }) {
                     <td>
                       <div className="accounts-actions" style={{ justifyContent: 'flex-end' }}>
                         <Link
-                          className={`accounts-run${account.running ? ' is-busy' : ''}`}
-                          href={`/pipeline?accountId=${account.id}`}
-                          aria-disabled={account.running ? 'true' : undefined}
-                          title={account.running ? 'Pipeline is currently executing' : 'Trigger pipeline run for this account'}
+                          className="accounts-run"
+                          href={`/orders?account=${account.id}`}
+                          title="View orders for this account"
                           style={{
                             height: 32,
                             padding: '0 12px',

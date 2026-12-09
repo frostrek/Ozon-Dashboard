@@ -530,9 +530,10 @@ model User {
   active        Boolean  @default(true)
   account_ids   String[] @default([])
   permissions   String[] @default([])
-  invited_by    String?
-  last_login_at DateTime?
-  created_at    DateTime @default(now())
+  invited_by         String?
+  last_login_at      DateTime?
+  last_notif_seen_at DateTime?
+  created_at         DateTime @default(now())
   updated_at    DateTime @updatedAt
 }
 
