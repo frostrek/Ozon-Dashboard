@@ -613,6 +613,7 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
   const [histFromTime, setHistFromTime] = useState('10:30');
   const [histToTime, setHistToTime] = useState('10:30');
   const syncInFlightRef = useRef(false);
+  const syncLatestRef = useRef(null);
 
   function syncDateRange() {
     if (dateFilter === 'custom' && (fromDate || toDate)) {
@@ -632,12 +633,12 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
     syncInFlightRef.current = true;
     if (!silent) setRefreshing(true);
     try {
-      const mode = modeOverride || (statusFilter === 'AWAITING_DELIVERY' ? 'historical' : 'current');
+      const mode = modeOverride || (silent ? 'current' : (statusFilter === 'AWAITING_DELIVERY' ? 'historical' : 'current'));
       const fallbackRange = syncDateRange();
-      const from = fromOverride !== undefined ? fromOverride : fallbackRange.from;
-      const to = toOverride !== undefined ? toOverride : fallbackRange.to;
-      const fTime = fromTimeOverride !== undefined ? fromTimeOverride : (dateFilter === 'custom' ? fromTime : '');
-      const tTime = toTimeOverride !== undefined ? toTimeOverride : (dateFilter === 'custom' ? toTime : '');
+      const from = fromOverride !== undefined ? fromOverride : (silent ? '' : fallbackRange.from);
+      const to = toOverride !== undefined ? toOverride : (silent ? '' : fallbackRange.to);
+      const fTime = fromTimeOverride !== undefined ? fromTimeOverride : (!silent && dateFilter === 'custom' ? fromTime : '');
+      const tTime = toTimeOverride !== undefined ? toTimeOverride : (!silent && dateFilter === 'custom' ? toTime : '');
       const res = await fetch('/api/orders/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -658,7 +659,9 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
           setPdfError('');
           setStatusNote(`✓ Synced ${data.synced} order${data.synced === 1 ? '' : 's'} from Ozon (${mode === 'historical' ? 'Packaging & Shipping' : 'Today'}).`);
         }
-        await scroll.refresh();
+        if (!silent || dateFilter === 'today' || dateFilter === 'all') {
+          await scroll.refresh();
+        }
       } else if (!silent) {
         setPdfError(data.error || 'Could not sync orders from Ozon.');
       }
@@ -669,6 +672,8 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
       if (!silent) setRefreshing(false);
     }
   }
+
+  syncLatestRef.current = syncWithOzon;
 
   async function submitHistoricalFetch(event) {
     event.preventDefault();
@@ -693,12 +698,12 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
   }
 
   useEffect(() => {
-    syncWithOzon({ silent: true });
+    syncLatestRef.current?.({ silent: true });
     const timer = setInterval(() => {
-      syncWithOzon({ silent: true });
+      syncLatestRef.current?.({ silent: true });
     }, 60000);
     return () => clearInterval(timer);
-  }, [accountFilter, dateFilter, fromDate, toDate]);
+  }, []);
 
   async function handleRefresh() {
     if (refreshing) return;
@@ -736,6 +741,7 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
   });
 
   function applyFilters(patch) {
+    setStatusNote('');
     if (patch.status != null) setStatusFilter(patch.status);
     if (patch.account != null) setAccountFilter(patch.account);
     if (patch.date != null) {
@@ -755,6 +761,7 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
   }
 
   function clearFilters() {
+    setStatusNote('');
     setStatusFilter('ALL');
     setAccountFilter('all');
     setDateFilter('today');
@@ -1182,6 +1189,8 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
                         date: 'custom',
                         from: tempFromDate,
                         to: tempToDate,
+                        fromTime: '',
+                        toTime: '',
                       });
                       setShowCustomDate(false);
                     }}
@@ -1205,7 +1214,16 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
             />
           </label>
 
-          <form className="orders-search" onSubmit={(event) => { event.preventDefault(); setSearching(true); applyFilters({ q: query.trim() }); }}>
+          <form className="orders-search" onSubmit={(event) => {
+            event.preventDefault();
+            const nextQ = query.trim();
+            if (nextQ === searchFilter) {
+              scroll.refresh();
+              return;
+            }
+            setSearching(true);
+            applyFilters({ q: nextQ });
+          }}>
             <span className="orders-search-field">
               <Icon><circle cx="11" cy="11" r="6" /><path d="m16 16 4 4" /></Icon>
               <input name="q" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search..." aria-label="Search orders" />
@@ -1300,7 +1318,11 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
           <button type="button" className="dash-outline" onClick={scroll.retry}>Retry</button>
         </p>
       ) : null}
-      <div className="table-wrap orders-table-wrap" ref={scroll.tableWrapRef}>
+      <div
+        className="table-wrap orders-table-wrap"
+        ref={scroll.tableWrapRef}
+        style={{ opacity: scroll.loading && visibleOrders.length > 0 ? 0.55 : 1, transition: 'opacity 150ms ease' }}
+      >
         <table className="orders-table">
           <thead>
             <tr style={{ background:'#F8FAFC' }}>

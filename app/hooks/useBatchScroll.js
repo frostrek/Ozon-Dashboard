@@ -31,7 +31,8 @@ export function useBatchScroll({
   latest.current = { fetched, visibleCount, total, nextPage, hasMore, loadPage, itemKey, currentPage };
 
   async function fetchBatch(page, replace) {
-    if (!loadPage) return null;
+    const loader = latest.current.loadPage;
+    if (!loader) return null;
     if (!replace && loadingRef.current) return null;
     const id = requestId.current + 1;
     requestId.current = id;
@@ -39,7 +40,7 @@ export function useBatchScroll({
     setLoading(true);
     setError('');
     try {
-      const data = await loadPage(page);
+      const data = await loader(page);
       if (id !== requestId.current) return null;
       const incoming = Array.isArray(data?.items) ? data.items : [];
       const counted = Number(data?.total);
@@ -119,14 +120,12 @@ export function useBatchScroll({
       }
       return;
     }
-    setCurrentPage(1);
-    setNextPage(2);
     setError('');
     if (loadPage) {
-      setFetched([]);
-      setVisibleCount(0);
       fetchBatch(1, true);
     } else {
+      setCurrentPage(1);
+      setNextPage(2);
       setFetched(initialItems);
       setVisibleCount(Math.min(UI_BATCH, initialItems.length));
       setTotal(initialTotal);
