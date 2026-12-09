@@ -883,8 +883,13 @@ export default function SettingsClient() {
                         </td>
                         <td>{log.orderCount}</td>
                         <td style={{ fontSize: 12, color: '#475569' }}>
-                          {log.status === 'sent' && log.verified?.excel
-                            ? `Excel ${log.verified.excel.rows}r · Manifest ${log.verified.manifest?.pages || 0}p · List ${log.verified.productList?.pages || 0}p`
+                          {log.status === 'sent' && log.verified
+                            ? (log.verified.excel
+                              ? `Excel ${log.verified.excel.rows}r · Manifest ${log.verified.manifest?.pages || 0}p · List ${log.verified.productList?.pages || 0}p`
+                              : Object.entries(log.verified)
+                                  .filter(([, v]) => v?.orders > 0)
+                                  .map(([name, v]) => `${name}: ${v.orders} (E:${v.excel?.rows || 0}, M:${v.manifest?.pages || 0}p)`)
+                                  .join(' · ') || '0 orders')
                             : (log.error || '—')}
                         </td>
                         <td style={{ fontSize: 12, color: '#64748B' }}>
