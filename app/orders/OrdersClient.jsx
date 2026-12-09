@@ -551,6 +551,15 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
 
   const [manifestBusy, setManifestBusy] = useState(false);
   const [savingOrderPdf, setSavingOrderPdf] = useState(false);
+  const [showHistoricalModal, setShowHistoricalModal] = useState(false);
+  const [histFrom, setHistFrom] = useState(() => {
+    const d = new Date(Date.now() + 330 * 60 * 1000 - 7 * 24 * 60 * 60 * 1000);
+    return d.toISOString().slice(0, 10);
+  });
+  const [histTo, setHistTo] = useState(() => {
+    const d = new Date(Date.now() + 330 * 60 * 1000 - 24 * 60 * 60 * 1000);
+    return d.toISOString().slice(0, 10);
+  });
   const syncInFlightRef = useRef(false);
 
   function syncDateRange() {
@@ -566,13 +575,15 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
     return { from: '', to: '' };
   }
 
-  async function syncWithOzon({ silent = false, modeOverride } = {}) {
+  async function syncWithOzon({ silent = false, modeOverride, fromOverride, toOverride } = {}) {
     if (syncInFlightRef.current) return;
     syncInFlightRef.current = true;
     if (!silent) setRefreshing(true);
     try {
       const mode = modeOverride || (statusFilter === 'AWAITING_DELIVERY' ? 'historical' : 'current');
-      const { from, to } = syncDateRange();
+      const fallbackRange = syncDateRange();
+      const from = fromOverride !== undefined ? fromOverride : fallbackRange.from;
+      const to = toOverride !== undefined ? toOverride : fallbackRange.to;
       const res = await fetch('/api/orders/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -601,6 +612,24 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
       syncInFlightRef.current = false;
       if (!silent) setRefreshing(false);
     }
+  }
+
+  async function submitHistoricalFetch(event) {
+    event.preventDefault();
+    if (!histFrom || !histTo || histFrom > histTo || refreshing) return;
+    setShowHistoricalModal(false);
+    applyFilters({
+      status: 'AWAITING_DELIVERY',
+      date: 'custom',
+      from: histFrom,
+      to: histTo,
+    });
+    await syncWithOzon({
+      silent: false,
+      modeOverride: 'historical',
+      fromOverride: histFrom,
+      toOverride: histTo,
+    });
   }
 
   useEffect(() => {
@@ -662,7 +691,7 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
   function clearFilters() {
     setStatusFilter('ALL');
     setAccountFilter('all');
-    setDateFilter('all');
+    setDateFilter('today');
     setFromDate('');
     setToDate('');
     setSearchFilter('');
@@ -1147,9 +1176,11 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
           {statusNote ? <span className="orders-note is-ok" role="status">{statusNote}</span> : null}
         </p>
         <div className="orders-bulk">
-          <span className="orders-selected">
-            {selectedIds.size} selected
-          </span>
+          {selectedIds.size > 0 ? (
+            <span className="orders-selected">
+              {selectedIds.size} selected
+            </span>
+          ) : null}
           {(() => {
             const selectedPackableIds = visibleOrders
               .filter((order) => selectedIds.has(order.id) && order.status === 'AWAITING_PACKAGING')
@@ -1172,23 +1203,17 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
                 {(statusFilter === 'AWAITING_DELIVERY' || selectedLabelable) ? (
                   <button type="button" className="dash-outline" onClick={exportSelectedPdf} disabled={!selectedLabelable || pdfBusy || manifestBusy || Boolean(docBusy)}>{pdfBusy ? 'Building Labels...' : 'Thermal Labels (PDF)'}</button>
                 ) : null}
-                <select defaultValue="" aria-label="Change selected orders on Ozon" disabled={statusBusy || selectedIds.size === 0} onChange={(event) => { const value = event.target.value; event.target.value = ''; openStatusChange([...selectedIds], value); }}>
-                  <option value="">{statusBusy ? 'Updating...' : 'Change on Ozon'}</option>
-                  {['awaiting_deliver', 'delivering', 'delivered', 'cancelled'].map((status) => (
-                    <option key={status} value={status}>{TARGET_LABEL[status]}</option>
-                  ))}
-                </select>
               </>
             );
           })()}
-          <button type="button" className="dash-outline" onClick={() => syncWithOzon({ silent: false, modeOverride: 'historical' })} disabled={refreshing} title="Fetch historical orders from Awaiting Shipping">
+          <button type="button" className="dash-outline" onClick={() => setShowHistoricalModal(true)} disabled={refreshing} title="Select a date range to fetch historical Awaiting Shipping orders">
             {refreshing ? 'Syncing...' : 'Fetch Historical'}
           </button>
           <button type="button" className={`dash-outline orders-refresh${refreshing ? ' is-busy' : ''}`} onClick={handleRefresh} disabled={refreshing}>
             <Icon><path d="M20 12a8 8 0 1 1-2.2-5.5" /><path d="M20 4v5h-5" /></Icon>
             {refreshing ? 'Refreshing...' : 'Refresh'}
           </button>
-          {(statusFilter && statusFilter !== 'ALL') || (accountFilter && accountFilter !== 'all') || (dateFilter && dateFilter !== 'all') || searchFilter ? (
+          {(statusFilter && statusFilter !== 'ALL') || (accountFilter && accountFilter !== 'all') || (dateFilter && dateFilter !== 'today') || searchFilter ? (
             <button type="button" className="dash-outline orders-clear-filters" onClick={clearFilters}>
               <Icon><path d="M4 5h16l-6 7v5l-4 2v-7L4 5z" /></Icon>
               Clear Filters
@@ -1486,6 +1511,33 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
       ) : null}
 
       <OrderDrawer order={selected} onClose={() => setSelected(null)} onSaveOrderPdf={saveSingleOrderPdf} savingOrderPdf={savingOrderPdf} />
+      {showHistoricalModal && (
+        <div style={{ position:'fixed', inset:0, background:'rgba(15,23,42,0.45)', zIndex:120, display:'flex', alignItems:'center', justifyContent:'center', padding:'24px' }} onClick={() => setShowHistoricalModal(false)}>
+          <form onSubmit={submitHistoricalFetch} onClick={(e) => e.stopPropagation()} style={{ width:'min(420px, 100%)', background:'#fff', borderRadius:'12px', padding:'22px', boxShadow:'0 16px 40px rgba(0,0,0,0.18)' }}>
+            <p style={{ fontSize:'16px', fontWeight:700, color:'#0C5D58', marginBottom:'6px' }}>Fetch Historical Orders</p>
+            <p style={{ fontSize:'13px', color:'#475569', marginBottom:'16px' }}>Select a date range to retrieve historical orders from Awaiting Shipping.</p>
+            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:'12px', marginBottom:'18px' }}>
+              <div>
+                <label style={{ display:'block', fontSize:'12px', fontWeight:600, color:'#334155', marginBottom:'4px' }}>From Date</label>
+                <input type="date" required value={histFrom} onChange={(e) => setHistFrom(e.target.value)} style={{ width:'100%', padding:'8px 10px', border:'1px solid #CBD5E1', borderRadius:'8px', fontSize:'13px' }} />
+              </div>
+              <div>
+                <label style={{ display:'block', fontSize:'12px', fontWeight:600, color:'#334155', marginBottom:'4px' }}>To Date</label>
+                <input type="date" required value={histTo} onChange={(e) => setHistTo(e.target.value)} style={{ width:'100%', padding:'8px 10px', border:'1px solid #CBD5E1', borderRadius:'8px', fontSize:'13px' }} />
+              </div>
+            </div>
+            {histFrom && histTo && histFrom > histTo ? (
+              <p style={{ fontSize:'12px', color:'#B91C1C', marginBottom:'12px' }}>From Date must be on or before To Date.</p>
+            ) : null}
+            <div style={{ display:'flex', justifyContent:'flex-end', gap:'8px' }}>
+              <button type="button" className="dash-outline" onClick={() => setShowHistoricalModal(false)}>Cancel</button>
+              <button type="submit" className="dash-primary" disabled={!histFrom || !histTo || histFrom > histTo || refreshing}>
+                {refreshing ? 'Fetching...' : 'Fetch Historical Orders'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
       {statusChange && (
         <div style={{ position:'fixed', inset:0, background:'rgba(15,23,42,0.45)', zIndex:120, display:'flex', alignItems:'center', justifyContent:'center', padding:'24px' }}>
           <div style={{ width:'min(440px, 100%)', background:'#fff', borderRadius:'12px', padding:'20px', boxShadow:'0 16px 40px rgba(0,0,0,0.18)' }}>
