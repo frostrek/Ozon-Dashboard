@@ -6,7 +6,7 @@ import { ozonPost, ozonPauseReason } from './ozon-http.js';
 const prisma = new PrismaClient();
 const PAGE = 100;
 const STATUS_FILE = path.join(process.cwd(), 'runs', 'product-sync-status.json');
-let pageSize = 100;
+let pageSize = 1000;
 
 function writeStatus(status) {
   fs.mkdirSync(path.dirname(STATUS_FILE), { recursive: true });
@@ -197,13 +197,25 @@ async function fetchForAccount(account, onProgress) {
 
   const ids = listed.map((item) => item.product_id).filter(Boolean);
   const infoItems = [];
+  const chunks = [];
   for (let index = 0; index < ids.length; index += pageSize) {
-    const data = await ozonJson(
-      'https://api-seller.ozon.ru/v3/product/info/list',
-      { product_id: ids.slice(index, index + pageSize) },
-      headers,
+    chunks.push(ids.slice(index, index + pageSize));
+  }
+  const INFO_CONCURRENCY = 3;
+  for (let i = 0; i < chunks.length; i += INFO_CONCURRENCY) {
+    const group = chunks.slice(i, i + INFO_CONCURRENCY);
+    const results = await Promise.all(
+      group.map((batch) =>
+        ozonJson(
+          'https://api-seller.ozon.ru/v3/product/info/list',
+          { product_id: batch },
+          headers,
+        ),
+      ),
     );
-    infoItems.push(...itemsOf(data));
+    for (const data of results) {
+      infoItems.push(...itemsOf(data));
+    }
     onProgress(`Read details for ${infoItems.length} of ${ids.length} products.`);
   }
 

@@ -23,7 +23,6 @@ const TABS = [
 ];
 
 const FETCH_SIZE = 25;
-const UI_BATCH = 10;
 
 function parseJson(value, fallback) {
   if (value == null || value === '') return fallback;
@@ -370,14 +369,18 @@ export default function ProductsClient({
   initialList = 'all',
   initialQuery = '',
   initialCounts = {},
+  initialPageData = null,
   accounts = [],
 }) {
-  const [fetched, setFetched] = useState([]);
+  const [fetched, setFetched] = useState(() => (Array.isArray(initialPageData?.products) ? initialPageData.products : []));
   const [currentPage, setCurrentPage] = useState(1);
-  const [total, setTotal] = useState(() => (!initialQuery && initialList === 'all' ? Number(initialCounts?.[initialTab] ?? 0) : 0));
+  const [total, setTotal] = useState(() => {
+    if (initialPageData && typeof initialPageData.total === 'number') return initialPageData.total;
+    return !initialQuery && initialList === 'all' ? Number(initialCounts?.[initialTab] ?? 0) : 0;
+  });
   const [counts, setCounts] = useState(initialCounts || {});
   const [nextPage, setNextPage] = useState(2);
-  const [hasMore, setHasMore] = useState(true);
+  const [hasMore, setHasMore] = useState(() => Boolean(initialPageData?.hasMore ?? true));
   const [activeTab, setActiveTab] = useState(initialTab);
   const [filterAccount, setFilterAccount] = useState(initialAccount);
   const [listFilter, setListFilter] = useState(initialList);
@@ -386,12 +389,14 @@ export default function ProductsClient({
   const [selection, setSelection] = useState([]);
   const [showVariants, setShowVariants] = useState({});
   const [variantParent, setVariantParent] = useState(null);
-  const [loadingPage, setLoadingPage] = useState(true);
+  const [loadingPage, setLoadingPage] = useState(() => !initialPageData);
   const [loadError, setLoadError] = useState('');
   const loadingRef = useRef(false);
   const requestId = useRef(0);
+  const abortRef = useRef(null);
   const tableWrapRef = useRef(null);
   const tabCacheRef = useRef(new Map());
+  const skipInitialFetchRef = useRef(Boolean(initialPageData));
   const latestRef = useRef({});
   const router = useRouter();
   const [notice, setNotice] = useState('');
@@ -593,29 +598,32 @@ export default function ProductsClient({
     search,
   };
 
-  async function ensureLoadedThrough(targetCount) {
-    let guard = 0;
-    while (latestRef.current.fetched.length < targetCount && latestRef.current.hasMore && guard < 10) {
-      if (loadingRef.current) {
-        await new Promise((resolve) => setTimeout(resolve, 80));
-        continue;
-      }
-      const batch = await fetchBatch(latestRef.current.nextPage, false);
-      if (!batch?.length) break;
-      guard += 1;
-    }
-  }
-
   async function goToPage(page) {
-    const pages = Math.max(1, Math.ceil((latestRef.current.total || 0) / UI_BATCH));
+    const pages = Math.max(1, Math.ceil((latestRef.current.total || 0) / FETCH_SIZE));
     const safe = Math.min(Math.max(1, page), pages);
     setCurrentPage(safe);
-    await ensureLoadedThrough(safe * UI_BATCH);
+    setSelection([]);
+    const cacheKey = `${activeTab}|${filterAccount}|${listFilter}|${search.trim().toLowerCase()}|p${safe}`;
+    const cached = tabCacheRef.current.get(cacheKey);
+    if (cached) {
+      setFetched(cached.products);
+      setTotal(cached.total);
+      setHasMore(cached.hasMore);
+      setLoadingPage(false);
+      setLoadError('');
+    } else {
+      await fetchBatch(safe, true);
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   async function fetchBatch(page, replace) {
     if (!replace && loadingRef.current) return null;
+    if (replace) {
+      abortRef.current?.abort();
+    }
+    const controller = new AbortController();
+    abortRef.current = controller;
     const id = requestId.current + 1;
     requestId.current = id;
     loadingRef.current = true;
@@ -630,10 +638,10 @@ export default function ProductsClient({
         list: listFilter === 'all' ? '' : listFilter,
         q: search,
       });
-      let response = await fetch(`/api/products?${params}`, { cache: 'no-store' });
+      let response = await fetch(`/api/products?${params}`, { cache: 'no-store', signal: controller.signal });
       if (response.status >= 502 && response.status <= 504) {
         await new Promise((r) => setTimeout(r, 1200));
-        response = await fetch(`/api/products?${params}`, { cache: 'no-store' });
+        response = await fetch(`/api/products?${params}`, { cache: 'no-store', signal: controller.signal });
       }
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || 'Products could not be loaded.');
@@ -650,9 +658,9 @@ export default function ProductsClient({
       setNextPage(page + 1);
       if (data.counts) setCounts(data.counts);
       if (replace) {
-        setCurrentPage(1);
-        const cacheKey = `${activeTab}|${filterAccount}|${listFilter}|${search.trim().toLowerCase()}`;
-        if (tabCacheRef.current.size >= 30) {
+        setCurrentPage(page);
+        const cacheKey = `${activeTab}|${filterAccount}|${listFilter}|${search.trim().toLowerCase()}|p${page}`;
+        if (tabCacheRef.current.size >= 40) {
           const oldest = tabCacheRef.current.keys().next().value;
           if (oldest) tabCacheRef.current.delete(oldest);
         }
@@ -664,7 +672,7 @@ export default function ProductsClient({
       }
       return incoming;
     } catch (error) {
-      if (id !== requestId.current) return null;
+      if (error?.name === 'AbortError' || id !== requestId.current) return null;
       setLoadError(error.message || 'Products could not be loaded.');
       return null;
     } finally {
@@ -698,7 +706,18 @@ export default function ProductsClient({
   }, [filterAccount]);
 
   useEffect(() => {
-    const cacheKey = `${activeTab}|${filterAccount}|${listFilter}|${search.trim().toLowerCase()}`;
+    const cacheKey = `${activeTab}|${filterAccount}|${listFilter}|${search.trim().toLowerCase()}|p1`;
+    if (skipInitialFetchRef.current) {
+      skipInitialFetchRef.current = false;
+      if (initialPageData) {
+        tabCacheRef.current.set(cacheKey, {
+          products: Array.isArray(initialPageData.products) ? initialPageData.products : [],
+          total: Number(initialPageData.total) || 0,
+          hasMore: Boolean(initialPageData.hasMore),
+        });
+      }
+      return undefined;
+    }
     const cached = tabCacheRef.current.get(cacheKey);
 
     // If previously loaded, switch card INSTANTLY (0ms latency, no blanking)
@@ -741,16 +760,12 @@ export default function ProductsClient({
     return ranked;
   }, [fetched]);
 
-  const totalGroups = allVariantGroups.length;
-  const pageCount = Math.max(1, Math.ceil(totalGroups / UI_BATCH));
+  const pageCount = Math.max(1, Math.ceil((total || 0) / FETCH_SIZE));
   const safePage = Math.min(currentPage, pageCount);
-  const rangeStart = totalGroups === 0 ? 0 : ((safePage - 1) * UI_BATCH) + 1;
-  const rangeEnd = Math.min(safePage * UI_BATCH, totalGroups);
+  const rangeStart = total === 0 ? 0 : ((safePage - 1) * FETCH_SIZE) + 1;
+  const rangeEnd = Math.min(safePage * FETCH_SIZE, total);
 
-  const pageGroups = useMemo(() => {
-    const start = (safePage - 1) * UI_BATCH;
-    return allVariantGroups.slice(start, start + UI_BATCH);
-  }, [allVariantGroups, safePage]);
+  const pageGroups = allVariantGroups;
 
   const pageIds = pageGroups.flatMap(([, group]) => group.map((product) => product.id));
   const filtersActive = activeTab !== 'ALL' || filterAccount !== 'all' || listFilter !== 'all';
@@ -1227,7 +1242,7 @@ export default function ProductsClient({
           start={rangeStart}
           end={rangeEnd}
           total={total}
-          pageSize={UI_BATCH}
+          pageSize={FETCH_SIZE}
           noun="products"
           onPage={goToPage}
         />

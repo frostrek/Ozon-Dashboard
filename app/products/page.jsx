@@ -1,7 +1,7 @@
 import { prisma } from '../../lib/prisma';
 import ProductsClient from './ProductsClient';
 import FriendlyError from '../components/FriendlyError';
-import { productTabCounts } from '../../lib/products/listProducts';
+import { listProductsPage, productTabCounts, PRODUCT_PAGE_SIZE } from '../../lib/products/listProducts';
 import { toPlain } from '../../lib/toPlain';
 
 export const dynamic = 'force-dynamic';
@@ -18,13 +18,14 @@ export default async function ProductsPage({ searchParams }) {
   const q = textParam(searchParams?.q, '');
 
   try {
-    const [accountRows, initialCounts] = await Promise.all([
+    const [accountRows, initialCounts, initialPageData] = await Promise.all([
       prisma.account.findMany({
         where: { active: true },
         select: { id: true, name: true },
         orderBy: { name: 'asc' },
       }),
       productTabCounts(account),
+      listProductsPage({ page: 1, pageSize: PRODUCT_PAGE_SIZE, tab, account, list, q }),
     ]);
 
     const accounts = accountRows.map((row) => ({
@@ -43,6 +44,7 @@ export default async function ProductsPage({ searchParams }) {
         initialList={list}
         initialQuery={q}
         initialCounts={toPlain(initialCounts) || {}}
+        initialPageData={toPlain(initialPageData) || null}
         accounts={accounts}
       />
     );
