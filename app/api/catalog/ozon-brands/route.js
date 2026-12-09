@@ -1,9 +1,8 @@
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { NextResponse } from 'next/server';
 
-const DASHBOARD_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
+const DASHBOARD_ROOT = process.cwd();
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

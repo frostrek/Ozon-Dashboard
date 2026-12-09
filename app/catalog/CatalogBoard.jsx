@@ -230,10 +230,36 @@ export default function CatalogBoard({ runs }) {
           <Link className="dash-primary catalog-new" href="/catalog/new"><Icon name="plus" />New run</Link>
         </header>
         <CatalogTabs current="runs" />
+        <section className="catalog-stats" aria-label="Run totals">
+          <article className="catalog-stat-clean">
+            <p>Total runs</p>
+            <strong style={{ color: '#0C5D58' }}>0</strong>
+          </article>
+          <article className="catalog-stat-clean">
+            <p>Ready to push</p>
+            <strong style={{ color: '#7C3AED' }}>0</strong>
+          </article>
+          <article className="catalog-stat-clean">
+            <p>Completed</p>
+            <strong style={{ color: '#059669' }}>0</strong>
+          </article>
+          <article className="catalog-stat-clean">
+            <p>Failed</p>
+            <strong style={{ color: '#DC2626' }}>0</strong>
+          </article>
+        </section>
         <section className="catalog-empty">
+          <div className="catalog-empty-icon" aria-hidden="true">
+            <Icon name="runs" />
+          </div>
           <h2>No scraping runs yet</h2>
-          <p>Start a run to scrape products, preview the Russian titles and USD prices, and push the ones that match the weights you choose.</p>
-          <Link className="dash-primary" href="/catalog/new">Start a run</Link>
+          <p>Start a run to scrape Amazon products, preview translated Russian titles &amp; USD prices, and push weight-eligible items directly to Ozon.</p>
+          <div className="catalog-empty-steps">
+            <span>1. Pick keyword &amp; Ozon category</span>
+            <span>2. Scrape &amp; preview RU titles</span>
+            <span>3. Push to Ozon</span>
+          </div>
+          <Link className="dash-primary" href="/catalog/new"><Icon name="plus" />Start a run</Link>
         </section>
       </div>
     );

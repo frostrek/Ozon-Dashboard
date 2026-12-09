@@ -1,12 +1,11 @@
 import { readFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/prisma';
 import { cacheGet, cacheSet } from '../../../../lib/cache/upstash';
 import { ozonPost } from '../../../../ozon-http.js';
 
-const DASHBOARD_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
+const DASHBOARD_ROOT = process.cwd();
 
 export const dynamic = 'force-dynamic';
 
