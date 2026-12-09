@@ -27,16 +27,28 @@ const OZON_HOST = "https://api-seller.ozon.ru";
 const supabase = SUPABASE_URL && SUPABASE_KEY ? createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
 export async function ozonPost(path, body) {
-  const res = await fetch(`${OZON_HOST}${path}`, {
-    method: "POST",
-    headers: { "Client-Id": OZON_CLIENT_ID, "Api-Key": OZON_API_KEY, "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(600_000)
-  });
-  const text = await res.text();
-  let json = null;
-  try { json = JSON.parse(text); } catch (e) { }
-  return { status: res.status, ok: res.ok, text, json };
+  const maxAttempts = 3;
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      const res = await fetch(`${OZON_HOST}${path}`, {
+        method: "POST",
+        headers: { "Client-Id": OZON_CLIENT_ID, "Api-Key": OZON_API_KEY, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(45_000)
+      });
+      if ((res.status === 502 || res.status === 503 || res.status === 504) && attempt < maxAttempts) {
+        await new Promise((r) => setTimeout(r, attempt * 2000));
+        continue;
+      }
+      const text = await res.text();
+      let json = null;
+      try { json = JSON.parse(text); } catch (e) { }
+      return { status: res.status, ok: res.ok, text, json };
+    } catch (err) {
+      if (err?.ozonExhausted || err?.ozonAuth || attempt >= maxAttempts) throw err;
+      await new Promise((r) => setTimeout(r, attempt * 2000));
+    }
+  }
 }
 
 /**

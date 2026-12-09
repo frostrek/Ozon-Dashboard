@@ -136,7 +136,7 @@ function buildSearchUrl(keyword, page = 1) {
   amazonUrl.searchParams.set("page", page);
 
   const scraperUrl = new URL("https://api.scraperapi.com/");
-  scraperUrl.searchParams.set("api_key", Bun.env.SCRAPER_API_KEY);
+  scraperUrl.searchParams.set("api_key", activeKey() || Bun.env.SCRAPER_API_KEY || "");
   scraperUrl.searchParams.set("url", amazonUrl.toString());
   scraperUrl.searchParams.set("country_code", "in");
   scraperUrl.searchParams.set("autoparse", "true");
@@ -148,7 +148,7 @@ function buildSearchUrl(keyword, page = 1) {
 
 function buildDetailUrl(asin) {
   const scraperUrl = new URL("https://api.scraperapi.com/");
-  scraperUrl.searchParams.set("api_key", Bun.env.SCRAPER_API_KEY);
+  scraperUrl.searchParams.set("api_key", activeKey() || Bun.env.SCRAPER_API_KEY || "");
   scraperUrl.searchParams.set("url", `https://www.amazon.in/dp/${asin}`);
   scraperUrl.searchParams.set("country_code", "in");
   scraperUrl.searchParams.set("autoparse", "true");
@@ -160,13 +160,17 @@ function buildDetailUrl(asin) {
 
 // ─── Fetch helper ─────────────────────────────────────────────────────────────
 
-async function fetchJson(url, label, retries = 5) {
+async function fetchJson(url, label, retries = 4) {
   let useRenderJs = false;
   const attempts = Math.max(retries, scraperKeys().length + 1);
   
   for (let attempt = 1; attempt <= attempts; attempt++) {
     try {
       const targetUrl = withActiveKey(url);
+      if (attempt > 1) {
+        currentSessionId = Math.floor(Math.random() * 999999);
+        targetUrl.searchParams.set("session_number", String(currentSessionId));
+      }
       if (useRenderJs) {
         targetUrl.searchParams.set("render", "true");
         console.log(`  🌐 [${label}] Enabling JavaScript Rendering for attempt ${attempt}...`);
@@ -180,7 +184,7 @@ async function fetchJson(url, label, retries = 5) {
           "Cache-Control": "no-cache",
           "Pragma": "no-cache"
         },
-        signal: AbortSignal.timeout(90_000) // Longer timeout for JS rendering
+        signal: AbortSignal.timeout(useRenderJs ? 55_000 : 35_000)
       });
 
       if (res.ok) {
@@ -236,14 +240,14 @@ async function fetchJson(url, label, retries = 5) {
         // If 403, definitely try JS rendering next
         if (res.status === 403) useRenderJs = true;
 
-        const waitSec = attempt * 10 + Math.floor(Math.random() * 10);
-        console.log(`  ⏳ [${label}] HTTP ${res.status}. Cooling down ${waitSec}s (Attempt ${attempt}/${retries})...`);
+        const waitSec = Math.min(12, attempt * 3 + Math.floor(Math.random() * 3));
+        console.log(`  ⏳ [${label}] HTTP ${res.status}. Cooling down ${waitSec}s (Attempt ${attempt}/${attempts})...`);
         await new Promise(r => setTimeout(r, waitSec * 1000));
         continue;
       }
 
       if (res.status >= 500 && attempt < attempts) {
-        await new Promise(r => setTimeout(r, 5000));
+        await new Promise(r => setTimeout(r, 2500));
         continue;
       }
       
@@ -251,7 +255,7 @@ async function fetchJson(url, label, retries = 5) {
     } catch (e) {
       if (e.code === "SCRAPER_API_CREDITS_EXHAUSTED" || String(e.message || "").includes("no credits left")) throw e;
       if (attempt >= attempts) throw e;
-      const wait = attempt * 5000;
+      const wait = Math.min(8000, attempt * 2000);
       console.warn(`  ⚠️  [${label}] Attempt ${attempt} failed: ${e.message}. Retrying...`);
       await new Promise(r => setTimeout(r, wait));
     }
@@ -734,8 +738,7 @@ export async function runScraper(keyword = KEYWORD, brandFilter = null, minRatin
         console.log(`  ${freshAsins.size}/${productLimit} new products after the requested pages. Checking the next page.`);
       }
       
-      // Jitter delay between pages (v39 Hardening)
-      const pageDelay = 2000 + Math.floor(Math.random() * 5000);
+      const pageDelay = 300;
       if (await pause(pageDelay)) {
         console.log("  Scrape stopped.");
         break;
@@ -743,8 +746,13 @@ export async function runScraper(keyword = KEYWORD, brandFilter = null, minRatin
       page++;
     } catch (err) {
       if (err.code === "SCRAPER_API_CREDITS_EXHAUSTED" || String(err.message || "").includes("no credits left")) throw err;
+      consecutiveEmptyPages++;
       console.error(`\n  ⚠️  Failed to fetch search page ${page}: ${err.message}`);
-      break;
+      if (consecutiveEmptyPages >= 3) {
+        console.log("  🛑 Stopping search after 3 consecutive page failures.");
+        break;
+      }
+      page++;
     }
   }
 
