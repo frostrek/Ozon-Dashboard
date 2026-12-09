@@ -106,10 +106,33 @@ function RealisticAIIcon() {
   );
 }
 
+const EMPTY_DISPATCH = {
+  enabled: false,
+  gmail_user: '',
+  gmail_app_password_set: false,
+  gmail_app_password_masked: '',
+  recipients: '',
+  schedule_label: '10:35 AM IST daily (10:30 AM – 10:30 AM window)',
+};
+
+function RealisticDispatchIcon() {
+  return (
+    <svg viewBox="0 0 48 48" fill="none" className="settings-realistic-icon" aria-hidden="true">
+      <rect x="6" y="10" width="36" height="28" rx="6" fill="#0C5D58" />
+      <path d="M8 14l16 12 16-12" stroke="#CCFBF1" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
 export default function SettingsClient() {
   const [activeTab, setActiveTab] = useState('notifications');
   const [appForm, setAppForm] = useState(EMPTY_APP);
   const [aiForm, setAiForm] = useState(DEFAULT_AI);
+  const [dispatchForm, setDispatchForm] = useState(EMPTY_DISPATCH);
+  const [dispatchLogs, setDispatchLogs] = useState([]);
+  const [dispatchPass, setDispatchPass] = useState('');
+  const [showDispatchPass, setShowDispatchPass] = useState(false);
+  const [dispatching, setDispatching] = useState(false);
 
   const [token, setToken] = useState('');
   const [grokKey, setGrokKey] = useState('');
@@ -125,13 +148,18 @@ export default function SettingsClient() {
     Promise.all([
       fetch('/api/settings/app', { cache: 'no-store' }).then((r) => r.json()),
       fetch('/api/settings', { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
+      fetch('/api/orders/dispatch', { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
     ])
-      .then(([appData, aiData]) => {
+      .then(([appData, aiData, dispatchData]) => {
         if (appData && !appData.error) {
           setAppForm({ ...EMPTY_APP, ...appData });
         }
         if (aiData && !aiData.error) {
           setAiForm({ ...DEFAULT_AI, ...aiData });
+        }
+        if (dispatchData && !dispatchData.error) {
+          if (dispatchData.settings) setDispatchForm({ ...EMPTY_DISPATCH, ...dispatchData.settings });
+          if (Array.isArray(dispatchData.logs)) setDispatchLogs(dispatchData.logs);
         }
       })
       .catch((err) => setError(err.message))
@@ -169,6 +197,59 @@ export default function SettingsClient() {
     }
   }
 
+  async function saveDispatch(event) {
+    event.preventDefault();
+    setSaving(true);
+    setMessage('');
+    setError('');
+    try {
+      const res = await fetch('/api/orders/dispatch', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          enabled: dispatchForm.enabled,
+          gmail_user: dispatchForm.gmail_user,
+          gmail_app_password: dispatchPass || undefined,
+          recipients: dispatchForm.recipients,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not save dispatch settings.');
+      if (data.settings) setDispatchForm({ ...EMPTY_DISPATCH, ...data.settings });
+      setDispatchPass('');
+      setMessage('Morning Dispatch settings saved.');
+      setTimeout(() => setMessage(''), 4000);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function sendDispatchNow() {
+    if (dispatching) return;
+    setDispatching(true);
+    setMessage('');
+    setError('');
+    try {
+      const res = await fetch('/api/orders/dispatch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ force: true, trigger: 'manual' }),
+      });
+      const data = await res.json();
+      if (Array.isArray(data.logs)) setDispatchLogs(data.logs);
+      if (!res.ok) throw new Error(data.error || 'Could not send dispatch email.');
+      const count = data.result?.orderCount ?? 0;
+      setMessage(`Dispatch email sent (${count} orders verified & attached).`);
+      setTimeout(() => setMessage(''), 6000);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setDispatching(false);
+    }
+  }
+
   async function saveAI(event) {
     event.preventDefault();
     setSaving(true);
@@ -203,6 +284,59 @@ export default function SettingsClient() {
       setError(err.message);
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function saveDispatch(event) {
+    event.preventDefault();
+    setSaving(true);
+    setMessage('');
+    setError('');
+    try {
+      const res = await fetch('/api/orders/dispatch', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          enabled: dispatchForm.enabled,
+          gmail_user: dispatchForm.gmail_user,
+          gmail_app_password: dispatchPass || undefined,
+          recipients: dispatchForm.recipients,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Could not save dispatch settings.');
+      if (data.settings) setDispatchForm({ ...EMPTY_DISPATCH, ...data.settings });
+      setDispatchPass('');
+      setMessage('Morning Dispatch settings saved.');
+      setTimeout(() => setMessage(''), 4000);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function sendDispatchNow() {
+    if (dispatching) return;
+    setDispatching(true);
+    setMessage('');
+    setError('');
+    try {
+      const res = await fetch('/api/orders/dispatch', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ force: true, trigger: 'manual' }),
+      });
+      const data = await res.json();
+      if (Array.isArray(data.logs)) setDispatchLogs(data.logs);
+      if (!res.ok) throw new Error(data.error || 'Could not send dispatch email.');
+      const count = data.result?.orderCount ?? 0;
+      setMessage(`Dispatch email sent (${count} orders verified & attached).`);
+      setTimeout(() => setMessage(''), 6000);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setDispatching(false);
     }
   }
 
@@ -268,6 +402,20 @@ export default function SettingsClient() {
           <div className="settings-tab-copy">
             <span className="settings-tab-title">AI & Automation</span>
             <span className="settings-tab-desc">Thresholds, LLM & scans</span>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          className={`settings-tab-btn${activeTab === 'dispatch' ? ' is-active' : ''}`}
+          onClick={() => setActiveTab('dispatch')}
+        >
+          <span className="settings-tab-icon-wrap">
+            <RealisticDispatchIcon />
+          </span>
+          <div className="settings-tab-copy">
+            <span className="settings-tab-title">Morning Dispatch</span>
+            <span className="settings-tab-desc">Daily 10:35 AM Gmail</span>
           </div>
         </button>
       </nav>
@@ -608,6 +756,147 @@ export default function SettingsClient() {
             {message && <span className="settings-notice is-ok">{message}</span>}
             {error && <span className="settings-notice is-bad">{error}</span>}
           </div>
+        </form>
+      )}
+
+      {activeTab === 'dispatch' && (
+        <form className="settings-card" onSubmit={saveDispatch}>
+          <div className="settings-card-header">
+            <div className="settings-card-title-row">
+              <h2>Morning Packing Dispatch (Gmail)</h2>
+              <p>
+                Automatically syncs all active accounts at <strong>10:35 AM IST</strong> (10:30 AM &rarr; 10:30 AM window),
+                verifies Excel, Product List PDF, and Manifest PDF, and emails them to your team.
+              </p>
+            </div>
+            <label className="settings-toggle-switch" title="Enable daily morning dispatch">
+              <input
+                type="checkbox"
+                checked={dispatchForm.enabled}
+                onChange={(e) => setDispatchForm({ ...dispatchForm, enabled: e.target.checked })}
+              />
+              <span className="settings-toggle-slider" />
+            </label>
+          </div>
+
+          <div className="settings-form-row">
+            <div className="settings-field-group">
+              <label className="settings-label" htmlFor="dispatch_gmail">
+                Gmail Address
+              </label>
+              <p className="settings-help">The Gmail account that sends the morning dispatch.</p>
+              <input
+                id="dispatch_gmail"
+                type="email"
+                className="settings-input"
+                placeholder="ops@gmail.com"
+                value={dispatchForm.gmail_user}
+                onChange={(e) => setDispatchForm({ ...dispatchForm, gmail_user: e.target.value })}
+              />
+            </div>
+
+            <div className="settings-field-group">
+              <label className="settings-label" htmlFor="dispatch_pass">
+                Gmail App Password
+              </label>
+              <p className="settings-help">
+                {dispatchForm.gmail_app_password_set
+                  ? `Saved (${dispatchForm.gmail_app_password_masked}). Leave blank to keep.`
+                  : '16-character App Password from Google Account Security.'}
+              </p>
+              <div className="settings-input-wrap">
+                <input
+                  id="dispatch_pass"
+                  type={showDispatchPass ? 'text' : 'password'}
+                  className="settings-input"
+                  placeholder={dispatchForm.gmail_app_password_set ? dispatchForm.gmail_app_password_masked : 'xxxx xxxx xxxx xxxx'}
+                  value={dispatchPass}
+                  onChange={(e) => setDispatchPass(e.target.value)}
+                  autoComplete="new-password"
+                />
+                <button
+                  type="button"
+                  className="settings-eye-btn"
+                  onClick={() => setShowDispatchPass((v) => !v)}
+                >
+                  {showDispatchPass ? 'Hide' : 'Show'}
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="settings-field-group" style={{ marginTop: 14 }}>
+            <label className="settings-label" htmlFor="dispatch_recipients">
+              Recipient Emails (comma-separated)
+            </label>
+            <p className="settings-help">Team members who should receive the daily Excel + PDFs.</p>
+            <input
+              id="dispatch_recipients"
+              type="text"
+              className="settings-input"
+              placeholder="warehouse@company.com, manager@company.com"
+              value={dispatchForm.recipients}
+              onChange={(e) => setDispatchForm({ ...dispatchForm, recipients: e.target.value })}
+            />
+          </div>
+
+          <div className="settings-actions">
+            <button type="submit" className="dash-primary settings-submit-btn" disabled={saving || dispatching}>
+              {saving ? 'Saving...' : 'Save Dispatch Settings'}
+            </button>
+            <button
+              type="button"
+              className="dash-outline"
+              onClick={sendDispatchNow}
+              disabled={saving || dispatching}
+            >
+              {dispatching ? 'Syncing & Sending...' : 'Send Test Dispatch Now'}
+            </button>
+            {message && <span className="settings-notice is-ok">{message}</span>}
+            {error && <span className="settings-notice is-bad">{error}</span>}
+          </div>
+
+          {dispatchLogs.length > 0 && (
+            <div style={{ marginTop: 24, borderTop: '1px solid #E2E8F0', paddingTop: 16 }}>
+              <h3 style={{ margin: '0 0 10px', fontSize: 14, fontWeight: 700, color: '#0F172A' }}>Recent Dispatch History</h3>
+              <div className="table-wrap">
+                <table style={{ width: '100%', fontSize: 13 }}>
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Trigger</th>
+                      <th>Status</th>
+                      <th>Orders</th>
+                      <th>Verification</th>
+                      <th>Sent At</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dispatchLogs.map((log) => (
+                      <tr key={log.id}>
+                        <td><strong>{log.dateKey}</strong></td>
+                        <td>{log.trigger}</td>
+                        <td>
+                          <span style={{ color: log.status === 'sent' ? '#059669' : '#DC2626', fontWeight: 700 }}>
+                            {log.status === 'sent' ? 'Sent' : 'Failed'}
+                          </span>
+                        </td>
+                        <td>{log.orderCount}</td>
+                        <td style={{ fontSize: 12, color: '#475569' }}>
+                          {log.status === 'sent' && log.verified?.excel
+                            ? `Excel ${log.verified.excel.rows}r · Manifest ${log.verified.manifest?.pages || 0}p · List ${log.verified.productList?.pages || 0}p`
+                            : (log.error || '—')}
+                        </td>
+                        <td style={{ fontSize: 12, color: '#64748B' }}>
+                          {log.createdAt ? new Date(log.createdAt).toLocaleString('en-IN') : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </form>
       )}
     </div>
