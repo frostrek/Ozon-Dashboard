@@ -6,6 +6,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/prisma';
 import { ozonPauseReason } from '../../../../ozon-http.js';
 import { bumpProductsCache } from '../../../../lib/products/listProducts';
+import { requireApiSession, canAccessAccount } from '../../../../lib/rbac';
 
 const PROJECT_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
 const STATUS_FILE = path.join(PROJECT_ROOT, 'runs', 'product-sync-status.json');
@@ -34,8 +35,14 @@ export async function GET() {
 }
 
 export async function POST(req) {
+  const { session, response } = await requireApiSession('products');
+  if (response) return response;
+
   const body = await req.json().catch(() => ({}));
   const accountId = String(body.accountId || '');
+  if (accountId && !canAccessAccount(session, accountId)) {
+    return NextResponse.json({ error: 'You do not have access to this Ozon account.' }, { status: 403 });
+  }
   const current = readStatus();
   const updatedMs = current.updatedAt ? new Date(current.updatedAt).getTime() : 0;
   const isStale = !Number.isFinite(updatedMs) || (Date.now() - updatedMs > 25 * 60 * 1000);
@@ -43,8 +50,13 @@ export async function POST(req) {
     return NextResponse.json({ error: 'A product sync is already running.', ...current }, { status: 409 });
   }
 
+  const whereAccounts = accountId
+    ? { id: accountId, active: true }
+    : Array.isArray(session.allowedAccountIds)
+      ? { id: { in: session.allowedAccountIds }, active: true }
+      : { active: true };
   const accounts = await prisma.account.findMany({
-    where: accountId ? { id: accountId, active: true } : { active: true },
+    where: whereAccounts,
     select: { id: true, name: true, client_id: true },
   });
   if (!accounts.length) return NextResponse.json({ error: 'Choose a seller account.' }, { status: 400 });

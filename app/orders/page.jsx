@@ -1,14 +1,23 @@
+import { redirect } from 'next/navigation';
 import { prisma } from '../../lib/prisma';
 import { listOrdersPage, orderStatusCounts, ORDER_PAGE_SIZE } from '../../lib/orders/listOrders';
 import OrdersClient from './OrdersClient';
 import FriendlyError from '../components/FriendlyError';
 import { toPlain } from '../../lib/toPlain';
+import { getServerSession, hasSectionAccess, resolveAccountScope } from '../../lib/rbac';
 
 export const dynamic = 'force-dynamic';
 
 export default async function OrdersPage({ searchParams }) {
+  const session = await getServerSession();
+  if (!session) redirect('/login');
+  if (!hasSectionAccess(session, 'orders')) redirect('/');
+
   const statusFilter = searchParams?.status || 'ALL';
-  const accountFilter = searchParams?.account || 'all';
+  const requestedAccount = searchParams?.account || 'all';
+  const scope = resolveAccountScope(session, requestedAccount);
+  const accountFilter = scope.ok ? scope.accountParam : 'all';
+  const accountQueryFilter = scope.ok ? (scope.filter || 'all') : { in: [] };
   const dateFilter = searchParams?.date || 'today';
   const fromFilter = searchParams?.from || '';
   const toFilter = searchParams?.to || '';
@@ -17,12 +26,15 @@ export default async function OrdersPage({ searchParams }) {
   const searchFilter = searchParams?.q || '';
 
   try {
+    const accountWhere = Array.isArray(session.allowedAccountIds)
+      ? { id: { in: session.allowedAccountIds } }
+      : {};
     const [data, statusCounts, accounts] = await Promise.all([
       listOrdersPage({
         page: 1,
         pageSize: ORDER_PAGE_SIZE,
         status: statusFilter,
-        account: accountFilter,
+        account: accountQueryFilter,
         date: dateFilter,
         from: fromFilter,
         to: toFilter,
@@ -30,8 +42,9 @@ export default async function OrdersPage({ searchParams }) {
         toTime: toTimeFilter,
         q: searchFilter,
       }),
-      orderStatusCounts(accountFilter),
+      orderStatusCounts(accountQueryFilter),
       prisma.account.findMany({
+        where: accountWhere,
         select: { id: true, name: true },
         orderBy: { name: 'asc' },
       }),

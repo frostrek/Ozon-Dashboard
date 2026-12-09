@@ -46,10 +46,11 @@ export default function LoginPage() {
         </div>
         <h1>Sign in</h1>
         <label>
-          Username
+          Email or Username
           <input
             name="username"
             autoComplete="username"
+            placeholder="name@company.com or admin"
             value={username}
             onChange={(event) => setUsername(event.target.value)}
             required

@@ -1,13 +1,17 @@
 import { NextResponse } from 'next/server';
 import { listOrderNotifications } from '../../../lib/notifications/orderNotifications';
+import { requireApiSession } from '../../../lib/rbac';
 
 export const dynamic = 'force-dynamic';
 
 export async function GET(request) {
+  const { session, response } = await requireApiSession('orders');
+  if (response) return response;
+
   try {
     const url = new URL(request.url);
     const limit = Math.min(60, Math.max(5, Number(url.searchParams.get('limit')) || 35));
-    const data = await listOrderNotifications(limit);
+    const data = await listOrderNotifications(limit, session.allowedAccountIds);
     return NextResponse.json(data);
   } catch (error) {
     return NextResponse.json(

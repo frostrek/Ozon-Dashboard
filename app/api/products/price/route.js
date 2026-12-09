@@ -1,8 +1,12 @@
 import { prisma } from '../../../../lib/prisma';
 import { NextResponse } from 'next/server';
 import { bumpProductsCache } from '../../../../lib/products/listProducts';
+import { requireApiSession, canAccessAccount } from '../../../../lib/rbac';
 
 export async function POST(req) {
+    const { session, response } = await requireApiSession('products');
+    if (response) return response;
+
     try {
         const { id, price, old_price } = await req.json();
 
@@ -13,6 +17,9 @@ export async function POST(req) {
 
         if (!product) {
             return NextResponse.json({ error: 'Product not found' }, { status: 404 });
+        }
+        if (!canAccessAccount(session, product.account_id)) {
+            return NextResponse.json({ error: 'You do not have access to this Ozon account.' }, { status: 403 });
         }
 
         const headers = {

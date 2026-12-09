@@ -1,13 +1,18 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/prisma';
 import { syncOrdersFromOzon } from '../../../../lib/orders/syncOrders';
+import { requireApiSession, canAccessAccount } from '../../../../lib/rbac';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
 export async function GET() {
+  const { session, response } = await requireApiSession('orders');
+  if (response) return response;
+
   try {
     const latest = await prisma.order.findFirst({
+      where: Array.isArray(session.allowedAccountIds) ? { account_id: { in: session.allowedAccountIds } } : {},
       orderBy: { updated_at: 'desc' },
       select: { updated_at: true },
     });
@@ -20,10 +25,39 @@ export async function GET() {
 }
 
 export async function POST(request) {
+  const { session, response } = await requireApiSession('orders');
+  if (response) return response;
+
   const body = await request.json().catch(() => ({}));
+  const requested = String(body.accountId || 'all').trim();
+  if (requested && requested !== 'all' && !canAccessAccount(session, requested)) {
+    return NextResponse.json({ error: 'You do not have access to this Ozon account.' }, { status: 403 });
+  }
+
   try {
+    let targetAccountId = requested || 'all';
+    if (targetAccountId === 'all' && Array.isArray(session.allowedAccountIds)) {
+      if (session.allowedAccountIds.length === 1) {
+        targetAccountId = session.allowedAccountIds[0];
+      } else {
+        const results = await Promise.all(
+          session.allowedAccountIds.map((accId) =>
+            syncOrdersFromOzon({
+              accountId: accId,
+              mode: body.mode === 'historical' ? 'historical' : 'current',
+              from: body.from || '',
+              to: body.to || '',
+              fromTime: body.fromTime || '',
+              toTime: body.toTime || '',
+            }),
+          ),
+        );
+        return NextResponse.json({ results });
+      }
+    }
+
     const result = await syncOrdersFromOzon({
-      accountId: body.accountId || 'all',
+      accountId: targetAccountId,
       mode: body.mode === 'historical' ? 'historical' : 'current',
       from: body.from || '',
       to: body.to || '',

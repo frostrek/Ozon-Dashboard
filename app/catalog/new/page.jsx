@@ -1,14 +1,24 @@
+import { redirect } from 'next/navigation';
 import { prisma } from '../../../lib/prisma';
 import { listCatalogRuns } from '../../../lib/catalog/listRuns';
 import NewRunForm from './NewRunForm';
 import FriendlyError from '../../components/FriendlyError';
 import { toPlain } from '../../../lib/toPlain';
+import { getServerSession, hasSectionAccess } from '../../../lib/rbac';
 
 export const dynamic = 'force-dynamic';
 
 export default async function NewCatalogRunPage() {
+  const session = await getServerSession();
+  if (!session) redirect('/login');
+  if (!hasSectionAccess(session, 'scraping')) redirect('/');
+
+  const accountWhere = Array.isArray(session.allowedAccountIds)
+    ? { id: { in: session.allowedAccountIds } }
+    : {};
   const [accounts, runs] = await Promise.all([
     prisma.account.findMany({
+      where: accountWhere,
       orderBy: { name: 'asc' },
       select: { id: true, name: true },
     }),

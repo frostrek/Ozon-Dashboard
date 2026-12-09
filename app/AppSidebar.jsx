@@ -32,6 +32,7 @@ const NAV_SECTIONS = [
       {
         href: '/orders',
         label: 'Orders',
+        section: 'orders',
         icon: (
           <NavIcon>
             <path d="M6 6h15l-1.5 9h-12z" />
@@ -44,6 +45,7 @@ const NAV_SECTIONS = [
       {
         href: '/products',
         label: 'Products',
+        section: 'products',
         icon: (
           <NavIcon>
             <path d="M21 8l-9-5-9 5 9 5 9-5z" />
@@ -55,6 +57,7 @@ const NAV_SECTIONS = [
       {
         href: '/accounts',
         label: 'Accounts',
+        section: 'admin',
         icon: (
           <NavIcon>
             <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
@@ -72,6 +75,7 @@ const NAV_SECTIONS = [
       {
         href: '/catalog',
         label: 'Product Scraping',
+        section: 'scraping',
         icon: (
           <NavIcon>
             <path d="M4 5h16v4H4z" />
@@ -86,8 +90,22 @@ const NAV_SECTIONS = [
     title: 'SYSTEM',
     items: [
       {
+        href: '/team',
+        label: 'Team & Access',
+        section: 'admin',
+        icon: (
+          <NavIcon>
+            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+          </NavIcon>
+        ),
+      },
+      {
         href: '/settings',
         label: 'Settings',
+        section: 'admin',
         icon: (
           <NavIcon>
             <circle cx="12" cy="12" r="3" />
@@ -104,13 +122,26 @@ function linkActive(pathname, href, exact = false) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-export default function AppSidebar() {
+export default function AppSidebar({ session = null }) {
   const pathname = usePathname();
   const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
   const [navigatingHref, setNavigatingHref] = useState(null);
+
+  const isAdmin = session ? Boolean(session.isAdmin) : true;
+  const permissions = Array.isArray(session?.permissions) ? session.permissions : ['orders', 'products', 'scraping'];
+  const userName = session?.name || 'Admin';
+  const userRoleLabel = isAdmin ? 'Super Admin' : 'Account Manager';
+  const avatarText = userName.split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0].toUpperCase()).join('') || 'AD';
+
+  const canSee = (item) => {
+    if (!item.section) return true;
+    if (isAdmin) return true;
+    if (item.section === 'admin') return false;
+    return permissions.includes(item.section);
+  };
 
   // Restore collapsed state from localStorage
   useEffect(() => {
@@ -179,7 +210,10 @@ export default function AppSidebar() {
 
   const renderNavLinks = (isMobile = false) => (
     <div className="side-nav-sections">
-      {NAV_SECTIONS.map((section, idx) => (
+      {NAV_SECTIONS.map((section, idx) => {
+        const visibleItems = section.items.filter(canSee);
+        if (!visibleItems.length) return null;
+        return (
         <div key={section.title} className="sidebar-section">
           {!collapsed || isMobile ? (
             <div className="sidebar-section-title">{section.title}</div>
@@ -188,7 +222,7 @@ export default function AppSidebar() {
           ) : null}
 
           <div className="sidebar-section-items">
-            {section.items.map((item) => {
+            {visibleItems.map((item) => {
               const active = linkActive(pathname, item.href, item.exact);
               const isNavigating = navigatingHref === item.href && !active;
 
@@ -231,7 +265,8 @@ export default function AppSidebar() {
             })}
           </div>
         </div>
-      ))}
+        );
+      })}
     </div>
   );
 
@@ -280,14 +315,14 @@ export default function AppSidebar() {
         {/* User Profile Card & Sign Out Footer */}
         <div className="sidebar-footer">
           <div className="sidebar-profile-card" style={{ marginBottom: 6 }}>
-            <div className="sidebar-avatar" title="Signed in as Admin">
-              AD
+            <div className="sidebar-avatar" title={`Signed in as ${userName}`}>
+              {avatarText}
             </div>
 
             {!collapsed && (
               <div className="sidebar-user-info">
-                <div className="sidebar-user-name">Admin</div>
-                <div className="sidebar-user-role">Fulfillment Ops</div>
+                <div className="sidebar-user-name">{userName}</div>
+                <div className="sidebar-user-role">{userRoleLabel}</div>
               </div>
             )}
           </div>

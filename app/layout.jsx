@@ -1,10 +1,9 @@
 import { Suspense } from 'react';
-import { cookies } from 'next/headers';
 import { Inter } from 'next/font/google';
 import './globals.css';
 import AppSidebar from './AppSidebar';
 import TopProgressBar from './components/TopProgressBar';
-import { COOKIE_NAME, verifySessionToken } from '../lib/auth';
+import { getServerSession } from '../lib/rbac';
 
 const inter = Inter({ subsets: ['latin'], display: 'swap' });
 
@@ -14,7 +13,17 @@ export const metadata = {
 };
 
 export default async function RootLayout({ children }) {
-  const signedIn = await verifySessionToken(cookies().get(COOKIE_NAME)?.value);
+  const session = await getServerSession();
+  const signedIn = Boolean(session);
+  const sidebarSession = session
+    ? {
+        name: session.name,
+        email: session.email,
+        role: session.role,
+        isAdmin: session.isAdmin,
+        permissions: session.permissions,
+      }
+    : null;
 
   return (
     <html lang="en">
@@ -24,7 +33,7 @@ export default async function RootLayout({ children }) {
         </Suspense>
         {signedIn ? (
           <div className="layout">
-            <AppSidebar />
+            <AppSidebar session={sidebarSession} />
 
             <main className="main-content">
               <div className="content-area">

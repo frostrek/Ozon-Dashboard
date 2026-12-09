@@ -1,9 +1,14 @@
 import { getLatestNotificationCursor, listOrderNotifications } from '../../../../lib/notifications/orderNotifications';
+import { requireApiSession } from '../../../../lib/rbac';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 export async function GET(request) {
+  const { session, response } = await requireApiSession('orders');
+  if (response) return response;
+  const allowedAccountIds = session.allowedAccountIds;
+
   const encoder = new TextEncoder();
   let closed = false;
   let pollTimer = null;
@@ -33,7 +38,7 @@ export async function GET(request) {
       request.signal?.addEventListener('abort', cleanup);
 
       try {
-        const initial = await listOrderNotifications(35);
+        const initial = await listOrderNotifications(35, allowedAccountIds);
         lastCursor = initial.latestCursor;
         send('init', initial);
       } catch {
@@ -43,9 +48,9 @@ export async function GET(request) {
       pollTimer = setInterval(async () => {
         if (closed) return;
         try {
-          const cursor = await getLatestNotificationCursor();
+          const cursor = await getLatestNotificationCursor(allowedAccountIds);
           if (cursor && cursor !== lastCursor) {
-            const fresh = await listOrderNotifications(35);
+            const fresh = await listOrderNotifications(35, allowedAccountIds);
             lastCursor = fresh.latestCursor || cursor;
             send('update', fresh);
           }

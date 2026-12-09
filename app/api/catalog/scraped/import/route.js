@@ -1,8 +1,12 @@
 import { NextResponse } from 'next/server';
 import { getMongoDb } from '../../../../../lib/mongo';
 import { prisma } from '../../../../../lib/prisma';
+import { requireApiSession } from '../../../../../lib/rbac';
 
 export async function POST(req) {
+  const { session, response } = await requireApiSession('scraping');
+  if (response) return response;
+
   try {
     const { asin } = await req.json();
     if (!asin) {
@@ -16,8 +20,12 @@ export async function POST(req) {
       return NextResponse.json({ error: 'Scraped product not found' }, { status: 404 });
     }
 
-    // 2. Get an account to assign to
-    const account = await prisma.account.findFirst();
+    // 2. Get an account to assign to (scoped to user's assigned accounts)
+    const account = await prisma.account.findFirst({
+      where: Array.isArray(session.allowedAccountIds)
+        ? { id: { in: session.allowedAccountIds } }
+        : {},
+    });
     if (!account) {
       return NextResponse.json({ error: 'No seller account found. Please connect an account first.' }, { status: 400 });
     }

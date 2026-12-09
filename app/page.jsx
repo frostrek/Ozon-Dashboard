@@ -1,8 +1,10 @@
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
 import { prisma } from '../lib/prisma';
 import DashboardPanels from './DashboardPanels';
 import NotificationBell from './components/NotificationBell';
 import { withCache } from '../lib/cache/upstash';
+import { getServerSession } from '../lib/rbac';
 
 export const dynamic = 'force-dynamic';
 
@@ -165,19 +167,23 @@ function istStartOfDay(offsetDays = 0) {
 
 // Sparkline helper removed - clean KPI card design
 
-async function getDashboardData() {
-  return withCache('dashboard:page:v4', 30, async () => {
+async function getDashboardData(allowedAccountIds = null) {
+  const scopeKey = Array.isArray(allowedAccountIds) ? allowedAccountIds.slice().sort().join(',') || 'none' : 'all';
+  return withCache(`dashboard:page:v5:${scopeKey}`, 30, async () => {
     const today = istStartOfDay(0);
     const month = istStartOfDay(30);
+    const accountFilter = Array.isArray(allowedAccountIds) ? { id: { in: allowedAccountIds } } : {};
+    const orderAccountFilter = Array.isArray(allowedAccountIds) ? { account_id: { in: allowedAccountIds } } : {};
 
     const [accounts, groupedCounts, monthOrders, recentRows] = await Promise.all([
-      prisma.account.findMany({ orderBy: { name: 'asc' } }),
+      prisma.account.findMany({ where: accountFilter, orderBy: { name: 'asc' } }),
       prisma.order.groupBy({
         by: ['account_id', 'status'],
+        where: orderAccountFilter,
         _count: { _all: true },
       }),
       prisma.order.findMany({
-        where: { created_at: { gte: month } },
+        where: { ...orderAccountFilter, created_at: { gte: month } },
         select: {
           account_id: true,
           created_at: true,
@@ -187,6 +193,7 @@ async function getDashboardData() {
         },
       }),
       prisma.order.findMany({
+        where: orderAccountFilter,
         select: {
           id: true,
           account_id: true,
@@ -317,6 +324,9 @@ async function getDashboardData() {
 }
 
 export default async function Dashboard() {
+  const session = await getServerSession();
+  if (!session) redirect('/login');
+
   const {
     totals,
     globalMoney,
@@ -326,7 +336,7 @@ export default async function Dashboard() {
     totalSaved,
     totalReady,
     hasSeries,
-  } = await getDashboardData();
+  } = await getDashboardData(session.allowedAccountIds);
 
   return (
     <div className="dash">

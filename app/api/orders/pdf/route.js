@@ -4,6 +4,7 @@ import { orderWhere } from '../../../../lib/orders/listOrders';
 import { renderOrdersToPdf } from '../../../../03-generate.js';
 import { translateBulk } from '../../../../lib/labels/utils/translate';
 import { renderThermalLabelsForOrders } from '../../../../lib/labels/thermalOrderService';
+import { requireApiSession, resolveAccountScope } from '../../../../lib/rbac';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -100,6 +101,9 @@ async function translateOrdersForPdf(orders) {
 }
 
 export async function POST(request) {
+  const { session, response } = await requireApiSession('orders');
+  if (response) return response;
+
   const body = await request.json().catch(() => ({}));
   const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).map((id) => String(id || '').trim()).filter(Boolean))];
   const format = String(body.format || 'thermal').toLowerCase();
@@ -114,14 +118,19 @@ export async function POST(request) {
   };
   let rows = [];
   if (ids.length > 0) {
+    const scopeWhere = Array.isArray(session.allowedAccountIds)
+      ? { id: { in: ids }, account_id: { in: session.allowedAccountIds } }
+      : { id: { in: ids } };
     rows = await prisma.order.findMany({
-      where: { id: { in: ids } },
+      where: scopeWhere,
       select: orderSelect,
     });
     const byId = new Map(rows.map((row) => [row.id, row]));
     rows = ids.map((id) => byId.get(id)).filter(Boolean);
   } else if (body.filter && typeof body.filter === 'object') {
-    const where = orderWhere(body.filter);
+    const scope = resolveAccountScope(session, body.filter.account || 'all');
+    if (!scope.ok) return NextResponse.json({ error: scope.error }, { status: scope.status });
+    const where = orderWhere({ ...body.filter, account: scope.filter || 'all' });
     rows = await prisma.order.findMany({
       where,
       select: orderSelect,

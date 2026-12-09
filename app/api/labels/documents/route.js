@@ -6,6 +6,7 @@ import {
   mergePdfs,
   renderProductListPdf,
 } from '../../../../lib/ozon/fbsDocuments';
+import { requireApiSession } from '../../../../lib/rbac';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -142,6 +143,9 @@ function wanted(lines, orderId, sku) {
 }
 
 export async function POST(request) {
+  const { session, response } = await requireApiSession('orders');
+  if (response) return response;
+
   const body = await request.json().catch(() => ({}));
   const kind = body.kind === 'product' ? 'product' : body.kind === 'shipping' ? 'shipping' : '';
   const ids = [...new Set((Array.isArray(body.orderIds) ? body.orderIds : []).map((id) => String(id || '').trim()).filter(Boolean))].slice(0, 1000);
@@ -153,13 +157,14 @@ export async function POST(request) {
   if (!kind) return NextResponse.json({ error: 'Choose a shipping label or a product list.' }, { status: 400 });
   if (!ids.length && !postingNumbers.length) return NextResponse.json({ error: 'Select at least one product.' }, { status: 400 });
 
+  const orClauses = [
+    ids.length ? { id: { in: ids } } : undefined,
+    postingNumbers.length ? { posting_number: { in: postingNumbers } } : undefined,
+  ].filter(Boolean);
   const rows = await prisma.order.findMany({
-    where: {
-      OR: [
-        ids.length ? { id: { in: ids } } : undefined,
-        postingNumbers.length ? { posting_number: { in: postingNumbers } } : undefined,
-      ].filter(Boolean),
-    },
+    where: Array.isArray(session.allowedAccountIds)
+      ? { account_id: { in: session.allowedAccountIds }, OR: orClauses }
+      : { OR: orClauses },
   });
   const accounts = await prisma.account.findMany({
     where: { id: { in: [...new Set(rows.map((row) => row.account_id).filter(Boolean))] } },

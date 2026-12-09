@@ -520,3 +520,34 @@ model AppSetting {
   grok_api_key             String?
   updated_at               DateTime @updatedAt
 }
+
+model User {
+  id            String   @id @default(cuid()) @map("_id")
+  email         String   @unique
+  name          String
+  password_hash String
+  role          String   @default("MEMBER")
+  active        Boolean  @default(true)
+  account_ids   String[] @default([])
+  permissions   String[] @default([])
+  invited_by    String?
+  last_login_at DateTime?
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+}
+
+model UserInvite {
+  id          String    @id @default(cuid()) @map("_id")
+  token_hash  String    @unique
+  email       String
+  name        String
+  role        String    @default("MEMBER")
+  account_ids String[]  @default([])
+  permissions String[]  @default([])
+  expires_at  DateTime
+  accepted_at DateTime?
+  created_by  String?
+  created_at  DateTime  @default(now())
+
+  @@index([email])
+}

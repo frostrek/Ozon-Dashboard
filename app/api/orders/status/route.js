@@ -3,6 +3,7 @@ import { prisma } from '../../../../lib/prisma';
 import { nextOzonStatuses } from '../../../../lib/orders/statusMap';
 import { changePostingStatus, listCancelReasons } from '../../../../lib/ozon/changeOrderStatus';
 import { bumpOrdersCache } from '../../../../lib/orders/listOrders';
+import { requireApiSession, canAccessAccount } from '../../../../lib/rbac';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
@@ -17,12 +18,16 @@ async function loadOrders(ids) {
 }
 
 export async function POST(request) {
+  const { session, response } = await requireApiSession('orders');
+  if (response) return response;
+
   const body = await request.json().catch(() => ({}));
   const ids = [...new Set((Array.isArray(body.ids) ? body.ids : []).map((id) => String(id || '').trim()).filter(Boolean))].slice(0, 50);
   if (!ids.length) return NextResponse.json({ error: 'Select at least one order.' }, { status: 400 });
 
-  const rows = await loadOrders(ids);
-  if (!rows.length) return NextResponse.json({ error: 'Those orders are no longer on this page.' }, { status: 404 });
+  const allRows = await loadOrders(ids);
+  const rows = allRows.filter((order) => canAccessAccount(session, order.account_id));
+  if (!rows.length) return NextResponse.json({ error: allRows.length ? 'You do not have access to those orders.' : 'Those orders are no longer on this page.' }, { status: allRows.length ? 403 : 404 });
 
   if (body.action === 'reasons') {
     const order = rows[0];
