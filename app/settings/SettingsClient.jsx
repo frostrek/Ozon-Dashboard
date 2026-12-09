@@ -1,110 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import TypeSelect from '../components/TypeSelect';
-
-const EMPTY_APP = {
-  telegram_bot_token_set: false,
-  telegram_bot_token_masked: '',
-  telegram_chat_ids: '',
-  notify_on_dashboard_runs: false,
-  translation_provider: 'google',
-  grok_api_key_set: false,
-  grok_api_key_masked: '',
-};
-
-const DEFAULT_AI = {
-  min_margin_pct: 15.0,
-  min_match_confidence: 90,
-  min_seo_score: 80,
-  min_content_rating: 85,
-  price_protection_pct: 5.0,
-  auto_retry_count: 3,
-  queue_concurrency: 50,
-  groq_model: 'llama3-70b-8192',
-  google_vision_model: 'gemini-1.5-pro-latest',
-  amazon_scan_freq_hours: 168,
-  competitor_scan_freq_hours: 24,
-};
-
-function RealisticTelegramIcon() {
-  return (
-    <svg viewBox="0 0 48 48" fill="none" className="settings-realistic-icon" aria-hidden="true">
-      <defs>
-        <linearGradient id="tgGrad" x1="8" y1="8" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#38BDF8" />
-          <stop offset="50%" stopColor="#0EA5E9" />
-          <stop offset="100%" stopColor="#0284C7" />
-        </linearGradient>
-        <filter id="tgGlow" x="0" y="0" width="48" height="48" filterUnits="userSpaceOnUse">
-          <feDropShadow dx="0" dy="2" stdDeviation="2.5" floodColor="#0284C7" floodOpacity="0.3" />
-        </filter>
-      </defs>
-      <g filter="url(#tgGlow)">
-        <circle cx="24" cy="24" r="18" fill="url(#tgGrad)" />
-        <circle cx="24" cy="24" r="15" stroke="#BAE6FD" strokeWidth="1.2" opacity="0.6" fill="none" />
-        <path d="M12 21C13.5 15 18 11 24 11C30 11 34.5 15 36 21C32 17.5 28 16 24 16C20 16 16 17.5 12 21Z" fill="#FFFFFF" opacity="0.35" />
-        <path d="M13 23.5L34 15.5L30 33L24 28L21 31V26L31 18L18 25L13 23.5Z" fill="#FFFFFF" />
-      </g>
-    </svg>
-  );
-}
-
-function RealisticTranslationIcon() {
-  return (
-    <svg viewBox="0 0 48 48" fill="none" className="settings-realistic-icon" aria-hidden="true">
-      <defs>
-        <linearGradient id="transGrad" x1="8" y1="8" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#5EEAD4" />
-          <stop offset="50%" stopColor="#14B8A6" />
-          <stop offset="100%" stopColor="#0F766E" />
-        </linearGradient>
-        <filter id="transGlow" x="0" y="0" width="48" height="48" filterUnits="userSpaceOnUse">
-          <feDropShadow dx="0" dy="2" stdDeviation="2.5" floodColor="#0F766E" floodOpacity="0.25" />
-        </filter>
-      </defs>
-      <g filter="url(#transGlow)">
-        <circle cx="24" cy="24" r="18" fill="url(#transGrad)" />
-        <circle cx="24" cy="24" r="14.5" stroke="#CCFBF1" strokeWidth="1.5" opacity="0.75" fill="none" />
-        <ellipse cx="24" cy="24" rx="8" ry="17.5" stroke="#CCFBF1" strokeWidth="1.2" opacity="0.65" fill="none" />
-        <line x1="7" y1="24" x2="41" y2="24" stroke="#CCFBF1" strokeWidth="1.2" opacity="0.65" />
-        <line x1="10" y1="17" x2="38" y2="17" stroke="#CCFBF1" strokeWidth="1" opacity="0.5" />
-        <line x1="10" y1="31" x2="38" y2="31" stroke="#CCFBF1" strokeWidth="1" opacity="0.5" />
-        <path d="M13 20C14.5 14.5 18.8 11 24 11C29.2 11 33.5 14.5 35 20C31 17 27 16 24 16C20.5 16 16.5 17.2 13 20Z" fill="#FFFFFF" opacity="0.35" />
-      </g>
-    </svg>
-  );
-}
-
-function RealisticAIIcon() {
-  return (
-    <svg viewBox="0 0 48 48" fill="none" className="settings-realistic-icon" aria-hidden="true">
-      <defs>
-        <linearGradient id="aiGrad" x1="10" y1="10" x2="38" y2="38" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#A78BFA" />
-          <stop offset="50%" stopColor="#8B5CF6" />
-          <stop offset="100%" stopColor="#6D28D9" />
-        </linearGradient>
-        <filter id="aiGlow" x="0" y="0" width="48" height="48" filterUnits="userSpaceOnUse">
-          <feDropShadow dx="0" dy="2" stdDeviation="2.5" floodColor="#7C3AED" floodOpacity="0.3" />
-        </filter>
-      </defs>
-      <g filter="url(#aiGlow)">
-        <rect x="12" y="12" width="24" height="24" rx="6" fill="url(#aiGrad)" />
-        <rect x="15" y="15" width="18" height="18" rx="3" stroke="#DDD6FE" strokeWidth="1.5" opacity="0.8" fill="none" />
-        <circle cx="24" cy="24" r="4" fill="#FFFFFF" />
-        <line x1="6" y1="19" x2="12" y2="19" stroke="#A78BFA" strokeWidth="2" strokeLinecap="round" />
-        <line x1="6" y1="29" x2="12" y2="29" stroke="#A78BFA" strokeWidth="2" strokeLinecap="round" />
-        <line x1="36" y1="19" x2="42" y2="19" stroke="#A78BFA" strokeWidth="2" strokeLinecap="round" />
-        <line x1="36" y1="29" x2="42" y2="29" stroke="#A78BFA" strokeWidth="2" strokeLinecap="round" />
-        <line x1="19" y1="6" x2="19" y2="12" stroke="#A78BFA" strokeWidth="2" strokeLinecap="round" />
-        <line x1="29" y1="6" x2="29" y2="12" stroke="#A78BFA" strokeWidth="2" strokeLinecap="round" />
-        <line x1="19" y1="36" x2="19" y2="42" stroke="#A78BFA" strokeWidth="2" strokeLinecap="round" />
-        <line x1="29" y1="36" x2="29" y2="42" stroke="#A78BFA" strokeWidth="2" strokeLinecap="round" />
-      </g>
-    </svg>
-  );
-}
 
 const EMPTY_DISPATCH = {
   enabled: false,
@@ -112,92 +8,36 @@ const EMPTY_DISPATCH = {
   gmail_app_password_set: false,
   gmail_app_password_masked: '',
   recipients: '',
-  schedule_label: '10:35 AM IST daily (10:30 AM – 10:30 AM window)',
+  send_time: '10:35',
+  window_from_time: '10:30',
+  window_to_time: '10:30',
 };
 
-function RealisticDispatchIcon() {
-  return (
-    <svg viewBox="0 0 48 48" fill="none" className="settings-realistic-icon" aria-hidden="true">
-      <rect x="6" y="10" width="36" height="28" rx="6" fill="#0C5D58" />
-      <path d="M8 14l16 12 16-12" stroke="#CCFBF1" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
-
 export default function SettingsClient() {
-  const [activeTab, setActiveTab] = useState('notifications');
-  const [appForm, setAppForm] = useState(EMPTY_APP);
-  const [aiForm, setAiForm] = useState(DEFAULT_AI);
-  const [dispatchForm, setDispatchForm] = useState(EMPTY_DISPATCH);
-  const [dispatchLogs, setDispatchLogs] = useState([]);
-  const [dispatchPass, setDispatchPass] = useState('');
-  const [showDispatchPass, setShowDispatchPass] = useState(false);
-  const [dispatching, setDispatching] = useState(false);
-
-  const [token, setToken] = useState('');
-  const [grokKey, setGrokKey] = useState('');
-  const [showToken, setShowToken] = useState(false);
-  const [showGrokKey, setShowGrokKey] = useState(false);
+  const [form, setForm] = useState(EMPTY_DISPATCH);
+  const [logs, setLogs] = useState([]);
+  const [appPassword, setAppPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [dispatching, setDispatching] = useState(false);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
   useEffect(() => {
-    Promise.all([
-      fetch('/api/settings/app', { cache: 'no-store' }).then((r) => r.json()),
-      fetch('/api/settings', { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
-      fetch('/api/orders/dispatch', { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
-    ])
-      .then(([appData, aiData, dispatchData]) => {
-        if (appData && !appData.error) {
-          setAppForm({ ...EMPTY_APP, ...appData });
-        }
-        if (aiData && !aiData.error) {
-          setAiForm({ ...DEFAULT_AI, ...aiData });
-        }
-        if (dispatchData && !dispatchData.error) {
-          if (dispatchData.settings) setDispatchForm({ ...EMPTY_DISPATCH, ...dispatchData.settings });
-          if (Array.isArray(dispatchData.logs)) setDispatchLogs(dispatchData.logs);
-        }
+    fetch('/api/orders/dispatch', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data?.error) throw new Error(data.error);
+        if (data?.settings) setForm({ ...EMPTY_DISPATCH, ...data.settings });
+        if (Array.isArray(data?.logs)) setLogs(data.logs);
       })
-      .catch((err) => setError(err.message))
+      .catch((err) => setError(err.message || 'Could not load settings.'))
       .finally(() => setLoading(false));
   }, []);
 
-  async function saveApp(event) {
-    event.preventDefault();
-    setSaving(true);
-    setMessage('');
-    setError('');
-    try {
-      const res = await fetch('/api/settings/app', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          telegram_bot_token: token,
-          telegram_chat_ids: appForm.telegram_chat_ids,
-          notify_on_dashboard_runs: appForm.notify_on_dashboard_runs,
-          translation_provider: appForm.translation_provider,
-          grok_api_key: grokKey,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not save settings');
-      setAppForm({ ...EMPTY_APP, ...data });
-      setToken('');
-      setGrokKey('');
-      setMessage('Settings saved successfully.');
-      setTimeout(() => setMessage(''), 4000);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function saveDispatch(event) {
+  async function saveSettings(event) {
     event.preventDefault();
     setSaving(true);
     setMessage('');
@@ -207,16 +47,19 @@ export default function SettingsClient() {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          enabled: dispatchForm.enabled,
-          gmail_user: dispatchForm.gmail_user,
-          gmail_app_password: dispatchPass || undefined,
-          recipients: dispatchForm.recipients,
+          enabled: form.enabled,
+          gmail_user: form.gmail_user,
+          gmail_app_password: appPassword || undefined,
+          recipients: form.recipients,
+          send_time: form.send_time,
+          window_from_time: form.window_from_time,
+          window_to_time: form.window_to_time,
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not save dispatch settings.');
-      if (data.settings) setDispatchForm({ ...EMPTY_DISPATCH, ...data.settings });
-      setDispatchPass('');
+      if (!res.ok) throw new Error(data.error || 'Could not save settings.');
+      if (data.settings) setForm({ ...EMPTY_DISPATCH, ...data.settings });
+      setAppPassword('');
       setMessage('Morning Dispatch settings saved.');
       setTimeout(() => setMessage(''), 4000);
     } catch (err) {
@@ -238,97 +81,7 @@ export default function SettingsClient() {
         body: JSON.stringify({ force: true, trigger: 'manual' }),
       });
       const data = await res.json();
-      if (Array.isArray(data.logs)) setDispatchLogs(data.logs);
-      if (!res.ok) throw new Error(data.error || 'Could not send dispatch email.');
-      const count = data.result?.orderCount ?? 0;
-      setMessage(`Dispatch email sent (${count} orders verified & attached).`);
-      setTimeout(() => setMessage(''), 6000);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setDispatching(false);
-    }
-  }
-
-  async function saveAI(event) {
-    event.preventDefault();
-    setSaving(true);
-    setMessage('');
-    setError('');
-    try {
-      const body = {
-        min_margin_pct: parseFloat(aiForm.min_margin_pct) || 0,
-        min_match_confidence: parseInt(aiForm.min_match_confidence, 10) || 0,
-        min_seo_score: parseInt(aiForm.min_seo_score, 10) || 0,
-        min_content_rating: parseInt(aiForm.min_content_rating, 10) || 0,
-        price_protection_pct: parseFloat(aiForm.price_protection_pct) || 0,
-        auto_retry_count: parseInt(aiForm.auto_retry_count, 10) || 0,
-        queue_concurrency: parseInt(aiForm.queue_concurrency, 10) || 0,
-        groq_model: aiForm.groq_model || 'llama3-70b-8192',
-        google_vision_model: aiForm.google_vision_model || 'gemini-1.5-pro-latest',
-        amazon_scan_freq_hours: parseInt(aiForm.amazon_scan_freq_hours, 10) || 168,
-        competitor_scan_freq_hours: parseInt(aiForm.competitor_scan_freq_hours, 10) || 24,
-      };
-
-      const res = await fetch('/api/settings', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not save AI settings');
-      setAiForm({ ...DEFAULT_AI, ...data });
-      setMessage('AI and pipeline settings saved successfully.');
-      setTimeout(() => setMessage(''), 4000);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function saveDispatch(event) {
-    event.preventDefault();
-    setSaving(true);
-    setMessage('');
-    setError('');
-    try {
-      const res = await fetch('/api/orders/dispatch', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          enabled: dispatchForm.enabled,
-          gmail_user: dispatchForm.gmail_user,
-          gmail_app_password: dispatchPass || undefined,
-          recipients: dispatchForm.recipients,
-        }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Could not save dispatch settings.');
-      if (data.settings) setDispatchForm({ ...EMPTY_DISPATCH, ...data.settings });
-      setDispatchPass('');
-      setMessage('Morning Dispatch settings saved.');
-      setTimeout(() => setMessage(''), 4000);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  async function sendDispatchNow() {
-    if (dispatching) return;
-    setDispatching(true);
-    setMessage('');
-    setError('');
-    try {
-      const res = await fetch('/api/orders/dispatch', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ force: true, trigger: 'manual' }),
-      });
-      const data = await res.json();
-      if (Array.isArray(data.logs)) setDispatchLogs(data.logs);
+      if (Array.isArray(data.logs)) setLogs(data.logs);
       if (!res.ok) throw new Error(data.error || 'Could not send dispatch email.');
       const count = data.result?.orderCount ?? 0;
       setMessage(`Dispatch email sent (${count} orders verified & attached).`);
@@ -346,563 +99,224 @@ export default function SettingsClient() {
         <header className="settings-hero">
           <div>
             <h1>Settings</h1>
+            <p className="page-lead">Loading Morning Dispatch configuration...</p>
           </div>
         </header>
-        <p className="page-lead">Loading settings...</p>
       </div>
     );
   }
 
   return (
-    <div className="settings-page">
-      <header className="settings-hero">
+    <div className="settings-page" style={{ maxWidth: 1120 }}>
+      <header className="settings-hero" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 20 }}>
         <div>
-          <h1>Settings</h1>
+          <h1 style={{ margin: 0 }}>Settings</h1>
+          <p className="page-lead" style={{ margin: '4px 0 0' }}>
+            Automated daily Morning Packing Dispatch via Gmail (separate verified files per active store).
+          </p>
         </div>
+        <span
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '6px 14px',
+            borderRadius: 999,
+            fontSize: 13,
+            fontWeight: 700,
+            background: form.enabled ? '#ECFDF5' : '#F1F5F9',
+            color: form.enabled ? '#065F46' : '#475569',
+            border: form.enabled ? '1px solid #A7F3D0' : '1px solid #CBD5E1',
+          }}
+        >
+          <span style={{ width: 8, height: 8, borderRadius: '50%', background: form.enabled ? '#10B981' : '#94A3B8' }} />
+          {form.enabled ? `Auto-Dispatch On · ${form.send_time} IST` : 'Auto-Dispatch Paused'}
+        </span>
       </header>
 
-      {/* Tabs Navigator */}
-      <nav className="settings-tabs" aria-label="Settings sections">
-        <button
-          type="button"
-          className={`settings-tab-btn${activeTab === 'notifications' ? ' is-active' : ''}`}
-          onClick={() => setActiveTab('notifications')}
-        >
-          <span className="settings-tab-icon-wrap">
-            <RealisticTelegramIcon />
-          </span>
-          <div className="settings-tab-copy">
-            <span className="settings-tab-title">Notifications</span>
-            <span className="settings-tab-desc">Telegram alerts & bots</span>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          className={`settings-tab-btn${activeTab === 'translation' ? ' is-active' : ''}`}
-          onClick={() => setActiveTab('translation')}
-        >
-          <span className="settings-tab-icon-wrap">
-            <RealisticTranslationIcon />
-          </span>
-          <div className="settings-tab-copy">
-            <span className="settings-tab-title">Translation</span>
-            <span className="settings-tab-desc">Google & Grok engines</span>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          className={`settings-tab-btn${activeTab === 'ai' ? ' is-active' : ''}`}
-          onClick={() => setActiveTab('ai')}
-        >
-          <span className="settings-tab-icon-wrap">
-            <RealisticAIIcon />
-          </span>
-          <div className="settings-tab-copy">
-            <span className="settings-tab-title">AI & Automation</span>
-            <span className="settings-tab-desc">Thresholds, LLM & scans</span>
-          </div>
-        </button>
-
-        <button
-          type="button"
-          className={`settings-tab-btn${activeTab === 'dispatch' ? ' is-active' : ''}`}
-          onClick={() => setActiveTab('dispatch')}
-        >
-          <span className="settings-tab-icon-wrap">
-            <RealisticDispatchIcon />
-          </span>
-          <div className="settings-tab-copy">
-            <span className="settings-tab-title">Morning Dispatch</span>
-            <span className="settings-tab-desc">Daily 10:35 AM Gmail</span>
-          </div>
-        </button>
-      </nav>
-
-      {/* TAB 1: Telegram Notifications */}
-      {activeTab === 'notifications' && (
-        <form onSubmit={saveApp} className="settings-card">
-          <div className="settings-card-head">
-            <div className="settings-card-head-left">
-              <span className="settings-head-badge">
-                <RealisticTelegramIcon />
-              </span>
-              <div>
-                <h2>Telegram Notifications</h2>
-                <p>Configure automated pipeline completion alerts and diagnostic messages sent to your Telegram channels or groups.</p>
-              </div>
-            </div>
-            <div className="settings-card-head-right">
-              {appForm.telegram_bot_token_set ? (
-                <span className="settings-status-pill is-ok">
-                  <span className="settings-status-dot" />
-                  Bot Connected
-                </span>
-              ) : (
-                <span className="settings-status-pill is-empty">
-                  <span className="settings-status-dot" />
-                  Not Configured
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="settings-grid">
-            <div className="settings-field-group">
-              <label className="settings-label" htmlFor="tg-token">
-                Telegram Bot Token
-              </label>
-              <p className="settings-help">Create a bot via @BotFather and paste its authentication token here.</p>
-              <div className="settings-input-wrap">
-                <input
-                  id="tg-token"
-                  type={showToken ? 'text' : 'password'}
-                  autoComplete="off"
-                  className="settings-input"
-                  value={token}
-                  placeholder={appForm.telegram_bot_token_set ? `Saved (${appForm.telegram_bot_token_masked})` : 'e.g. 123456789:ABCdefGhIJKlmNoPQRsTUVwxyZ'}
-                  onChange={(e) => setToken(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="settings-input-toggle"
-                  onClick={() => setShowToken(!showToken)}
-                  title={showToken ? 'Hide token' : 'Show token'}
-                >
-                  {showToken ? 'Hide' : 'Show'}
-                </button>
-              </div>
-            </div>
-
-            <div className="settings-field-group">
-              <label className="settings-label" htmlFor="tg-chats">
-                Telegram Chat IDs
-              </label>
-              <p className="settings-help">Comma-separated target chat or channel IDs (e.g. 123456789, -100987654321 for groups).</p>
-              <textarea
-                id="tg-chats"
-                className="settings-textarea"
-                rows={3}
-                value={appForm.telegram_chat_ids}
-                placeholder="123456789, -100987654321"
-                onChange={(e) => setAppForm({ ...appForm, telegram_chat_ids: e.target.value })}
-              />
-            </div>
-
-            <div className="settings-switch-card">
-              <label className="settings-switch-wrap">
-                <input
-                  type="checkbox"
-                  className="settings-switch-input"
-                  checked={appForm.notify_on_dashboard_runs}
-                  onChange={(e) => setAppForm({ ...appForm, notify_on_dashboard_runs: e.target.checked })}
-                />
-                <span className="settings-switch-slider" />
-              </label>
-              <div className="settings-switch-text">
-                <strong>Send Telegram notification when a pipeline completes</strong>
-                <p>Broadcasts an automated run report including order counts, financial totals, and any failure warnings.</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="settings-actions">
-            <button type="submit" className="dash-primary settings-submit-btn" disabled={saving}>
-              {saving ? 'Saving...' : 'Save Changes'}
-            </button>
-            {message && <span className="settings-notice is-ok">{message}</span>}
-            {error && <span className="settings-notice is-bad">{error}</span>}
-          </div>
-        </form>
-      )}
-
-      {/* TAB 2: Translation Service */}
-      {activeTab === 'translation' && (
-        <form onSubmit={saveApp} className="settings-card">
-          <div className="settings-card-head">
-            <div className="settings-card-head-left">
-              <span className="settings-head-badge">
-                <RealisticTranslationIcon />
-              </span>
-              <div>
-                <h2>Translation & Localization</h2>
-                <p>Configure the machine translation engine used for English-to-Russian catalog generation and Russian-to-English shipping label translations.</p>
-              </div>
-            </div>
-            <div className="settings-card-head-right">
-              <span className="settings-status-pill is-provider">
-                Provider: {appForm.translation_provider === 'grok' ? 'xAI Grok' : 'Google Translate'}
-              </span>
-            </div>
-          </div>
-
-          <div className="settings-grid">
-            <div className="settings-field-group">
-              <label className="settings-label">Active Translation Provider</label>
-              <p className="settings-help">Google Translate works with zero configuration. xAI Grok provides high-context e-commerce translations.</p>
-              <div className="settings-type-select-wrap">
-                <TypeSelect
-                  label="Translation provider"
-                  value={appForm.translation_provider}
-                  options={[
-                    { id: 'google', label: 'Google Translate (Standard)' },
-                    { id: 'grok', label: 'xAI Grok (Requires API Key)' },
-                  ]}
-                  onChange={(next) => setAppForm({ ...appForm, translation_provider: next })}
-                />
-              </div>
-            </div>
-
-            {appForm.translation_provider === 'grok' && (
-              <div className="settings-field-group">
-                <label className="settings-label" htmlFor="grok-key">
-                  xAI Grok API Key
-                </label>
-                <p className="settings-help">Leave blank to retain your existing saved key. Your key is securely encrypted.</p>
-                <div className="settings-input-wrap">
-                  <input
-                    id="grok-key"
-                    type={showGrokKey ? 'text' : 'password'}
-                    autoComplete="off"
-                    className="settings-input"
-                    value={grokKey}
-                    placeholder={appForm.grok_api_key_set ? `Saved (${appForm.grok_api_key_masked})` : 'Paste your xAI Grok API Key (xai-...)'}
-                    onChange={(e) => setGrokKey(e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    className="settings-input-toggle"
-                    onClick={() => setShowGrokKey(!showGrokKey)}
-                    title={showGrokKey ? 'Hide key' : 'Show key'}
-                  >
-                    {showGrokKey ? 'Hide' : 'Show'}
-                  </button>
+      <form onSubmit={saveSettings}>
+        <div className="catalog-new-layout" style={{ alignItems: 'start' }}>
+          <div className="catalog-new-main">
+            {/* Schedule & Window */}
+            <section className="catalog-card">
+              <div className="catalog-card-head">
+                <div>
+                  <h2>1. Schedule &amp; Order Window (IST)</h2>
+                  <p className="settings-help" style={{ margin: '4px 0 0' }}>
+                    Choose when the email is sent and the yesterday &rarr; today order cutoff window.
+                  </p>
                 </div>
+                <label className="settings-toggle-switch" title="Enable daily morning dispatch">
+                  <input
+                    type="checkbox"
+                    checked={form.enabled}
+                    onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
+                  />
+                  <span className="settings-toggle-slider" />
+                </label>
               </div>
-            )}
-          </div>
 
-          <div className="settings-actions">
-            <button type="submit" className="dash-primary settings-submit-btn" disabled={saving}>
-              {saving ? 'Saving...' : 'Save Changes'}
-            </button>
-            {message && <span className="settings-notice is-ok">{message}</span>}
-            {error && <span className="settings-notice is-bad">{error}</span>}
-          </div>
-        </form>
-      )}
-
-      {/* TAB 3: AI & Automation Engine */}
-      {activeTab === 'ai' && (
-        <form onSubmit={saveAI} className="settings-card">
-          <div className="settings-card-head">
-            <div className="settings-card-head-left">
-              <span className="settings-head-badge">
-                <RealisticAIIcon />
-              </span>
-              <div>
-                <h2>AI & Automation Parameters</h2>
-                <p>Calibrate profit margins, matching confidence, LLM models, and background execution frequencies.</p>
+              <div className="catalog-grid-3">
+                <label className="field">
+                  <span className="field-label">Daily Send Time (IST)</span>
+                  <input
+                    type="time"
+                    value={form.send_time}
+                    onChange={(e) => setForm({ ...form, send_time: e.target.value })}
+                    required
+                  />
+                </label>
+                <label className="field">
+                  <span className="field-label">Yesterday From (IST)</span>
+                  <input
+                    type="time"
+                    value={form.window_from_time}
+                    onChange={(e) => setForm({ ...form, window_from_time: e.target.value })}
+                    required
+                  />
+                </label>
+                <label className="field">
+                  <span className="field-label">Today To (IST)</span>
+                  <input
+                    type="time"
+                    value={form.window_to_time}
+                    onChange={(e) => setForm({ ...form, window_to_time: e.target.value })}
+                    required
+                  />
+                </label>
               </div>
-            </div>
-            <div className="settings-card-head-right">
-              <span className="settings-status-pill is-ok">
-                Engine Active
-              </span>
-            </div>
-          </div>
+            </section>
 
-          <div className="settings-subhead">
-            <h3>Quality & Margin Thresholds</h3>
-          </div>
-
-          <div className="settings-form-row">
-            <div className="settings-field-group">
-              <label className="settings-label" htmlFor="min_margin">
-                Minimum Margin %
-              </label>
-              <p className="settings-help">Products below this margin are flagged critical.</p>
-              <input
-                id="min_margin"
-                type="number"
-                step="0.5"
-                className="settings-input"
-                value={aiForm.min_margin_pct}
-                onChange={(e) => setAiForm({ ...aiForm, min_margin_pct: e.target.value })}
-              />
-            </div>
-
-            <div className="settings-field-group">
-              <label className="settings-label" htmlFor="min_match">
-                Min Match Confidence %
-              </label>
-              <p className="settings-help">Amazon-to-Ozon matching threshold.</p>
-              <input
-                id="min_match"
-                type="number"
-                className="settings-input"
-                value={aiForm.min_match_confidence}
-                onChange={(e) => setAiForm({ ...aiForm, min_match_confidence: e.target.value })}
-              />
-            </div>
-
-            <div className="settings-field-group">
-              <label className="settings-label" htmlFor="price_prot">
-                Price Protection %
-              </label>
-              <p className="settings-help">Maximum automatic price decrease.</p>
-              <input
-                id="price_prot"
-                type="number"
-                step="0.5"
-                className="settings-input"
-                value={aiForm.price_protection_pct}
-                onChange={(e) => setAiForm({ ...aiForm, price_protection_pct: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div className="settings-subhead" style={{ marginTop: '24px' }}>
-            <h3>Execution & Intelligence Models</h3>
-          </div>
-
-          <div className="settings-form-row">
-            <div className="settings-field-group">
-              <label className="settings-label">Groq LLM Model</label>
-              <p className="settings-help">Used for Russian title & SEO attribute generation.</p>
-              <div className="settings-type-select-wrap">
-                <TypeSelect
-                  label="Groq Model"
-                  value={aiForm.groq_model}
-                  options={[
-                    { id: 'llama3-70b-8192', label: 'Llama 3 70B (High Precision)' },
-                    { id: 'llama3-8b-8192', label: 'Llama 3 8B (High Speed)' },
-                    { id: 'mixtral-8x7b-32768', label: 'Mixtral 8x7B (Large Context)' },
-                    { id: 'gemma2-9b-it', label: 'Gemma 2 9B' },
-                  ]}
-                  onChange={(next) => setAiForm({ ...aiForm, groq_model: next })}
-                />
+            {/* Gmail Credentials */}
+            <section className="catalog-card">
+              <div className="catalog-card-head" style={{ marginBottom: 14 }}>
+                <h2>2. Gmail Sender &amp; Recipients</h2>
               </div>
-            </div>
 
-            <div className="settings-field-group">
-              <label className="settings-label" htmlFor="concurrency">
-                Queue Concurrency
-              </label>
-              <p className="settings-help">Maximum simultaneous worker threads.</p>
-              <input
-                id="concurrency"
-                type="number"
-                className="settings-input"
-                value={aiForm.queue_concurrency}
-                onChange={(e) => setAiForm({ ...aiForm, queue_concurrency: e.target.value })}
-              />
-            </div>
+              <div className="catalog-grid-2">
+                <label className="field">
+                  <span className="field-label">Gmail Address</span>
+                  <input
+                    type="email"
+                    placeholder="ops@gmail.com"
+                    value={form.gmail_user}
+                    onChange={(e) => setForm({ ...form, gmail_user: e.target.value })}
+                  />
+                </label>
 
-            <div className="settings-field-group">
-              <label className="settings-label" htmlFor="auto_retry">
-                Failed Agent Retries
-              </label>
-              <p className="settings-help">Automatic re-attempts on timeout.</p>
-              <input
-                id="auto_retry"
-                type="number"
-                className="settings-input"
-                value={aiForm.auto_retry_count}
-                onChange={(e) => setAiForm({ ...aiForm, auto_retry_count: e.target.value })}
-              />
-            </div>
-          </div>
+                <label className="field">
+                  <span className="field-label">Gmail App Password</span>
+                  <div className="settings-input-wrap">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      placeholder={form.gmail_app_password_set ? form.gmail_app_password_masked : '16-character App Password'}
+                      value={appPassword}
+                      onChange={(e) => setAppPassword(e.target.value)}
+                      autoComplete="new-password"
+                    />
+                    <button
+                      type="button"
+                      className="settings-eye-btn"
+                      onClick={() => setShowPassword((v) => !v)}
+                    >
+                      {showPassword ? 'Hide' : 'Show'}
+                    </button>
+                  </div>
+                </label>
+              </div>
 
-          <div className="settings-subhead" style={{ marginTop: '24px' }}>
-            <h3>Scan Frequencies</h3>
-          </div>
-
-          <div className="settings-form-row">
-            <div className="settings-field-group">
-              <label className="settings-label" htmlFor="amazon_scan">
-                Amazon Rescan Frequency (Hours)
-              </label>
-              <p className="settings-help">Default: 168 (Weekly).</p>
-              <input
-                id="amazon_scan"
-                type="number"
-                className="settings-input"
-                value={aiForm.amazon_scan_freq_hours}
-                onChange={(e) => setAiForm({ ...aiForm, amazon_scan_freq_hours: e.target.value })}
-              />
-            </div>
-
-            <div className="settings-field-group">
-              <label className="settings-label" htmlFor="comp_scan">
-                Competitor Scan Frequency (Hours)
-              </label>
-              <p className="settings-help">Default: 24 (Daily).</p>
-              <input
-                id="comp_scan"
-                type="number"
-                className="settings-input"
-                value={aiForm.competitor_scan_freq_hours}
-                onChange={(e) => setAiForm({ ...aiForm, competitor_scan_freq_hours: e.target.value })}
-              />
-            </div>
-          </div>
-
-          <div className="settings-actions">
-            <button type="submit" className="dash-primary settings-submit-btn" disabled={saving}>
-              {saving ? 'Saving...' : 'Save AI Parameters'}
-            </button>
-            {message && <span className="settings-notice is-ok">{message}</span>}
-            {error && <span className="settings-notice is-bad">{error}</span>}
-          </div>
-        </form>
-      )}
-
-      {activeTab === 'dispatch' && (
-        <form className="settings-card" onSubmit={saveDispatch}>
-          <div className="settings-card-header">
-            <div className="settings-card-title-row">
-              <h2>Morning Packing Dispatch (Gmail)</h2>
-              <p>
-                Automatically syncs all active accounts at <strong>10:35 AM IST</strong> (10:30 AM &rarr; 10:30 AM window),
-                verifies Excel, Product List PDF, and Manifest PDF, and emails them to your team.
-              </p>
-            </div>
-            <label className="settings-toggle-switch" title="Enable daily morning dispatch">
-              <input
-                type="checkbox"
-                checked={dispatchForm.enabled}
-                onChange={(e) => setDispatchForm({ ...dispatchForm, enabled: e.target.checked })}
-              />
-              <span className="settings-toggle-slider" />
-            </label>
-          </div>
-
-          <div className="settings-form-row">
-            <div className="settings-field-group">
-              <label className="settings-label" htmlFor="dispatch_gmail">
-                Gmail Address
-              </label>
-              <p className="settings-help">The Gmail account that sends the morning dispatch.</p>
-              <input
-                id="dispatch_gmail"
-                type="email"
-                className="settings-input"
-                placeholder="ops@gmail.com"
-                value={dispatchForm.gmail_user}
-                onChange={(e) => setDispatchForm({ ...dispatchForm, gmail_user: e.target.value })}
-              />
-            </div>
-
-            <div className="settings-field-group">
-              <label className="settings-label" htmlFor="dispatch_pass">
-                Gmail App Password
-              </label>
-              <p className="settings-help">
-                {dispatchForm.gmail_app_password_set
-                  ? `Saved (${dispatchForm.gmail_app_password_masked}). Leave blank to keep.`
-                  : '16-character App Password from Google Account Security.'}
-              </p>
-              <div className="settings-input-wrap">
+              <label className="field" style={{ marginTop: 14 }}>
+                <span className="field-label">Recipient Emails (comma-separated)</span>
                 <input
-                  id="dispatch_pass"
-                  type={showDispatchPass ? 'text' : 'password'}
-                  className="settings-input"
-                  placeholder={dispatchForm.gmail_app_password_set ? dispatchForm.gmail_app_password_masked : 'xxxx xxxx xxxx xxxx'}
-                  value={dispatchPass}
-                  onChange={(e) => setDispatchPass(e.target.value)}
-                  autoComplete="new-password"
+                  type="text"
+                  placeholder="warehouse@company.com, manager@company.com"
+                  value={form.recipients}
+                  onChange={(e) => setForm({ ...form, recipients: e.target.value })}
                 />
+              </label>
+            </section>
+          </div>
+
+          {/* Right Summary & Actions */}
+          <aside className="catalog-new-side">
+            <section className="catalog-card catalog-launch-card">
+              <h3>Included Per Active Account</h3>
+              <ul style={{ margin: '0 0 16px', paddingLeft: 18, color: '#334155', fontSize: 13.5, lineHeight: 1.75 }}>
+                <li><strong>Shipment Excel</strong> (<code>.xlsx</code>, translated)</li>
+                <li><strong>Ozon Product List PDF</strong> (translated)</li>
+                <li><strong>Manifest PDF</strong> (1 order per page)</li>
+                <li><strong>4&times;6 Thermal Labels PDF</strong> (Awaiting Shipping)</li>
+              </ul>
+              <p className="field-help" style={{ margin: '0 0 16px' }}>
+                Window: <strong>Yesterday {form.window_from_time}</strong> &rarr; <strong>Today {form.window_to_time} IST</strong>. Every file is verified for row &amp; page counts before emailing.
+              </p>
+
+              {message ? <p className="notice notice-ok" role="status" style={{ marginBottom: 12 }}>{message}</p> : null}
+              {error ? <p className="notice notice-error" role="alert" style={{ marginBottom: 12 }}>{error}</p> : null}
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <button type="submit" className="dash-primary catalog-launch-btn" disabled={saving || dispatching}>
+                  {saving ? 'Saving...' : 'Save Settings'}
+                </button>
                 <button
                   type="button"
-                  className="settings-eye-btn"
-                  onClick={() => setShowDispatchPass((v) => !v)}
+                  className="dash-outline catalog-launch-btn"
+                  onClick={sendDispatchNow}
+                  disabled={saving || dispatching}
                 >
-                  {showDispatchPass ? 'Hide' : 'Show'}
+                  {dispatching ? 'Syncing & Sending...' : 'Send Test Dispatch Now'}
                 </button>
               </div>
-            </div>
-          </div>
+            </section>
+          </aside>
+        </div>
+      </form>
 
-          <div className="settings-field-group" style={{ marginTop: 14 }}>
-            <label className="settings-label" htmlFor="dispatch_recipients">
-              Recipient Emails (comma-separated)
-            </label>
-            <p className="settings-help">Team members who should receive the daily Excel + PDFs.</p>
-            <input
-              id="dispatch_recipients"
-              type="text"
-              className="settings-input"
-              placeholder="warehouse@company.com, manager@company.com"
-              value={dispatchForm.recipients}
-              onChange={(e) => setDispatchForm({ ...dispatchForm, recipients: e.target.value })}
-            />
+      {logs.length > 0 && (
+        <section className="catalog-card" style={{ marginTop: 18 }}>
+          <h3 style={{ margin: '0 0 12px' }}>Recent Dispatch History</h3>
+          <div className="table-wrap">
+            <table style={{ width: '100%', fontSize: 13 }}>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Trigger</th>
+                  <th>Status</th>
+                  <th>Orders</th>
+                  <th>Per-Account Verification</th>
+                  <th>Sent At</th>
+                </tr>
+              </thead>
+              <tbody>
+                {logs.map((log) => (
+                  <tr key={log.id}>
+                    <td><strong>{log.dateKey}</strong></td>
+                    <td>{log.trigger}</td>
+                    <td>
+                      <span style={{ color: log.status === 'sent' ? '#059669' : '#DC2626', fontWeight: 700 }}>
+                        {log.status === 'sent' ? 'Sent' : 'Failed'}
+                      </span>
+                    </td>
+                    <td>{log.orderCount}</td>
+                    <td style={{ fontSize: 12, color: '#475569' }}>
+                      {log.status === 'sent' && log.verified
+                        ? (log.verified.excel
+                          ? `Excel ${log.verified.excel.rows}r · Manifest ${log.verified.manifest?.pages || 0}p · List ${log.verified.productList?.pages || 0}p`
+                          : Object.entries(log.verified)
+                              .filter(([, v]) => v?.orders > 0)
+                              .map(([name, v]) => `${name}: ${v.orders} (E:${v.excel?.rows || 0}, M:${v.manifest?.pages || 0}p${v.thermal ? `, T:${v.thermal.pages}p` : ''})`)
+                              .join(' · ') || '0 orders')
+                        : (log.error || '—')}
+                    </td>
+                    <td style={{ fontSize: 12, color: '#64748B' }}>
+                      {log.createdAt ? new Date(log.createdAt).toLocaleString('en-IN') : '—'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-
-          <div className="settings-actions">
-            <button type="submit" className="dash-primary settings-submit-btn" disabled={saving || dispatching}>
-              {saving ? 'Saving...' : 'Save Dispatch Settings'}
-            </button>
-            <button
-              type="button"
-              className="dash-outline"
-              onClick={sendDispatchNow}
-              disabled={saving || dispatching}
-            >
-              {dispatching ? 'Syncing & Sending...' : 'Send Test Dispatch Now'}
-            </button>
-            {message && <span className="settings-notice is-ok">{message}</span>}
-            {error && <span className="settings-notice is-bad">{error}</span>}
-          </div>
-
-          {dispatchLogs.length > 0 && (
-            <div style={{ marginTop: 24, borderTop: '1px solid #E2E8F0', paddingTop: 16 }}>
-              <h3 style={{ margin: '0 0 10px', fontSize: 14, fontWeight: 700, color: '#0F172A' }}>Recent Dispatch History</h3>
-              <div className="table-wrap">
-                <table style={{ width: '100%', fontSize: 13 }}>
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Trigger</th>
-                      <th>Status</th>
-                      <th>Orders</th>
-                      <th>Verification</th>
-                      <th>Sent At</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {dispatchLogs.map((log) => (
-                      <tr key={log.id}>
-                        <td><strong>{log.dateKey}</strong></td>
-                        <td>{log.trigger}</td>
-                        <td>
-                          <span style={{ color: log.status === 'sent' ? '#059669' : '#DC2626', fontWeight: 700 }}>
-                            {log.status === 'sent' ? 'Sent' : 'Failed'}
-                          </span>
-                        </td>
-                        <td>{log.orderCount}</td>
-                        <td style={{ fontSize: 12, color: '#475569' }}>
-                          {log.status === 'sent' && log.verified
-                            ? (log.verified.excel
-                              ? `Excel ${log.verified.excel.rows}r · Manifest ${log.verified.manifest?.pages || 0}p · List ${log.verified.productList?.pages || 0}p`
-                              : Object.entries(log.verified)
-                                  .filter(([, v]) => v?.orders > 0)
-                                  .map(([name, v]) => `${name}: ${v.orders} (E:${v.excel?.rows || 0}, M:${v.manifest?.pages || 0}p)`)
-                                  .join(' · ') || '0 orders')
-                            : (log.error || '—')}
-                        </td>
-                        <td style={{ fontSize: 12, color: '#64748B' }}>
-                          {log.createdAt ? new Date(log.createdAt).toLocaleString('en-IN') : '—'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-        </form>
+        </section>
       )}
     </div>
   );
