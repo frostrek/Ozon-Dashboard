@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 const PERM_OPTIONS = [
   { id: 'orders', label: 'Orders & Labels' },
@@ -32,6 +33,8 @@ export default function TeamClient({ initialUsers = [], initialInvites = [], acc
 
   const [editingUser, setEditingUser] = useState(null);
   const [savingEdit, setSavingEdit] = useState(false);
+  const [confirmRemove, setConfirmRemove] = useState(null);
+  const [removingUser, setRemovingUser] = useState(false);
 
   const accountMap = new Map(accounts.map((a) => [a.id, a.name]));
 
@@ -104,10 +107,20 @@ export default function TeamClient({ initialUsers = [], initialInvites = [], acc
     }
   }
 
-  async function deleteUser(user) {
-    if (!window.confirm(`Remove ${user.name} (${user.email}) from Team?`)) return;
-    const res = await fetch(`/api/team/${encodeURIComponent(user.id)}`, { method: 'DELETE' });
-    if (res.ok) setUsers((prev) => prev.filter((u) => u.id !== user.id));
+  function deleteUser(user) {
+    setConfirmRemove(user);
+  }
+
+  async function confirmDeleteUser() {
+    if (!confirmRemove || removingUser) return;
+    setRemovingUser(true);
+    try {
+      const res = await fetch(`/api/team/${encodeURIComponent(confirmRemove.id)}`, { method: 'DELETE' });
+      if (res.ok) setUsers((prev) => prev.filter((u) => u.id !== confirmRemove.id));
+      setConfirmRemove(null);
+    } finally {
+      setRemovingUser(false);
+    }
   }
 
   async function saveEditUser(event) {
@@ -469,6 +482,17 @@ export default function TeamClient({ initialUsers = [], initialInvites = [], acc
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmRemove)}
+        title="Remove team member?"
+        message={confirmRemove ? `Remove ${confirmRemove.name} (${confirmRemove.email}) from Team & Access? They will immediately lose dashboard access.` : ''}
+        confirmLabel="Remove Member"
+        tone="danger"
+        busy={removingUser}
+        onConfirm={confirmDeleteUser}
+        onClose={() => setConfirmRemove(null)}
+      />
     </div>
   );
 }

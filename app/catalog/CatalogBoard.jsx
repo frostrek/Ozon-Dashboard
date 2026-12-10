@@ -7,6 +7,7 @@ import TypeSelect from '../components/TypeSelect';
 import FloatPop from '../components/FloatPop';
 import { useBatchScroll } from '../hooks/useBatchScroll';
 import ListPager from '../components/ListPager';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 const DATES = [
   { id: 'any', label: 'Any date' },
@@ -162,47 +163,65 @@ export default function CatalogBoard({ runs }) {
     return () => document.removeEventListener('pointerdown', close);
   }, []);
 
-  async function stopRun(run) {
-    if (!window.confirm(`Stop “${run.title}”? Products already scraped stay on the run.`)) return;
-    setStopping(run.runId);
-    try {
-      const response = await fetch(`/api/catalog-jobs/${run.runId}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'stop' }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        window.alert(data.error || 'This run could not be stopped.');
-        return;
-      }
-      setMenuId('');
-      router.refresh();
-    } catch {
-      window.alert('This run could not be stopped.');
-    } finally {
-      setStopping('');
-    }
+  const [dialog, setDialog] = useState(null);
+
+  function stopRun(run) {
+    setDialog({
+      title: `Stop “${run.title}”?`,
+      message: 'Products already scraped will stay on this run.',
+      confirmLabel: 'Stop Run',
+      tone: 'danger',
+      onConfirm: async () => {
+        setStopping(run.runId);
+        try {
+          const response = await fetch(`/api/catalog-jobs/${run.runId}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'stop' }),
+          });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            setDialog({ title: 'Could not stop run', message: data.error || 'This run could not be stopped.', tone: 'error' });
+            return;
+          }
+          setDialog(null);
+          setMenuId('');
+          router.refresh();
+        } catch {
+          setDialog({ title: 'Could not stop run', message: 'This run could not be stopped.', tone: 'error' });
+        } finally {
+          setStopping('');
+        }
+      },
+    });
   }
 
-  async function deleteRun(run) {
+  function deleteRun(run) {
     if (run.status === 'pending' || run.status === 'running') return;
-    if (!window.confirm(`Delete “${run.title}”? Products already saved stay in Scraped products.`)) return;
-    setDeleting(run.runId);
-    try {
-      const response = await fetch(`/api/catalog-jobs/${run.runId}`, { method: 'DELETE' });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        window.alert(data.error || 'This run could not be deleted.');
-        return;
-      }
-      setMenuId('');
-      router.refresh();
-    } catch {
-      window.alert('This run could not be deleted.');
-    } finally {
-      setDeleting('');
-    }
+    setDialog({
+      title: `Delete “${run.title}”?`,
+      message: 'Products already saved will stay in Scraped products.',
+      confirmLabel: 'Delete Run',
+      tone: 'danger',
+      onConfirm: async () => {
+        setDeleting(run.runId);
+        try {
+          const response = await fetch(`/api/catalog-jobs/${run.runId}`, { method: 'DELETE' });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) {
+            setDialog({ title: 'Could not delete run', message: data.error || 'This run could not be deleted.', tone: 'error' });
+            return;
+          }
+          setDialog(null);
+          setMenuId('');
+          router.refresh();
+        } catch {
+          setDialog({ title: 'Could not delete run', message: 'This run could not be deleted.', tone: 'error' });
+        } finally {
+          setDeleting('');
+        }
+      },
+    });
   }
 
   const counts = {
@@ -398,6 +417,17 @@ export default function CatalogBoard({ runs }) {
           onPage={scroll.goToPage}
         />
       ) : null}
+
+      <ConfirmDialog
+        open={Boolean(dialog)}
+        title={dialog?.title}
+        message={dialog?.message}
+        confirmLabel={dialog?.confirmLabel}
+        tone={dialog?.tone || 'primary'}
+        busy={Boolean(stopping || deleting)}
+        onConfirm={dialog?.onConfirm}
+        onClose={() => setDialog(null)}
+      />
     </div>
   );
 }

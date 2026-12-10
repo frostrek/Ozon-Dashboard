@@ -2,6 +2,7 @@
 import { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import TypeSelect from '../components/TypeSelect';
+import ConfirmDialog from '../components/ConfirmDialog';
 import { FETCH_SIZE, useBatchScroll } from '../hooks/useBatchScroll';
 import { replaceQuery } from '../lib/replaceQuery';
 
@@ -516,7 +517,11 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
       const blobUrl = URL.createObjectURL(blob);
       window.open(blobUrl, '_blank');
     } catch (err) {
-      alert('Could not print thermal label: ' + err.message);
+      setOrderDialog({
+        title: 'Thermal Label Error',
+        message: 'Could not print thermal label: ' + err.message,
+        tone: 'error',
+      });
     } finally {
       setPrintingRowId('');
     }
@@ -567,15 +572,9 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
     }
   }
 
-  // Suggestion 3: Single-Click Quick Status Movement with confirmation safeguard
-  async function quickMoveStatus(order, targetStatus) {
-    if (movingRowId) return;
-    const confirmMessage = targetStatus === 'awaiting_deliver'
-      ? `Pack order "${order.posting_number}"?\n\nThis will mark the order as Packed and move it to "Awaiting Shipping" on Ozon so you can print the thermal shipping label.`
-      : `Ship order "${order.posting_number}"?\n\nThis will mark the order as In Transit on Ozon.`;
+  const [orderDialog, setOrderDialog] = useState(null);
 
-    if (!window.confirm(confirmMessage)) return;
-
+  async function executeQuickMoveStatus(order, targetStatus) {
     setMovingRowId(order.id);
     try {
       const res = await fetch('/api/orders/status', {
@@ -591,12 +590,31 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
         applyMovedOrders(data.updated);
       }
       setStatusNote(`✓ Updated order ${order.posting_number} to ${TARGET_LABEL[targetStatus] || targetStatus}`);
+      setOrderDialog(null);
       router.refresh();
     } catch (err) {
-      alert('Status update error: ' + err.message);
+      setOrderDialog({
+        title: 'Status Update Failed',
+        message: err.message,
+        tone: 'error',
+      });
     } finally {
       setMovingRowId('');
     }
+  }
+
+  function quickMoveStatus(order, targetStatus) {
+    if (movingRowId) return;
+    const isPack = targetStatus === 'awaiting_deliver';
+    setOrderDialog({
+      title: isPack ? `Pack order ${order.posting_number}?` : `Ship order ${order.posting_number}?`,
+      message: isPack
+        ? 'This will mark the order as Packed and move it to "Awaiting Shipping" on Ozon so you can print the thermal shipping label.'
+        : 'This will mark the order as In Transit on Ozon.',
+      confirmLabel: isPack ? 'Mark as Packed' : 'Mark In Transit',
+      tone: 'primary',
+      onConfirm: () => executeQuickMoveStatus(order, targetStatus),
+    });
   }
 
   const [manifestBusy, setManifestBusy] = useState(false);
@@ -1698,6 +1716,17 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
           </div>
         </div>
       )}
+
+      <ConfirmDialog
+        open={Boolean(orderDialog)}
+        title={orderDialog?.title}
+        message={orderDialog?.message}
+        confirmLabel={orderDialog?.confirmLabel}
+        tone={orderDialog?.tone || 'primary'}
+        busy={Boolean(movingRowId)}
+        onConfirm={orderDialog?.onConfirm}
+        onClose={() => setOrderDialog(null)}
+      />
     </div>
   );
 }
