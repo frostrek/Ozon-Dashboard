@@ -49,9 +49,13 @@ function clientId() {
   return String(process.env.OZON_CLIENT_ID || "").trim();
 }
 
+const MAX_BLOCK_MS = 2 * 60 * 1000;
+
 function pauseUntil(id) {
   const saved = readJson(BLOCKS_FILE, {});
-  return Number(saved[id]) || 0;
+  const until = Number(saved[id]) || 0;
+  if (until <= Date.now() || until - Date.now() > MAX_BLOCK_MS) return 0;
+  return until;
 }
 
 function rememberPauseOnce(id) {
