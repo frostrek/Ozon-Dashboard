@@ -30,7 +30,7 @@ const SAFE_ROOT = process.env.CATALOG_SAFE_ROOT
   || path.resolve(DASHBOARD_ROOT, "safe-pipeline");
 const RUNS_DIR = path.join(DASHBOARD_ROOT, "runs", "catalog-runs");
 const BLOCKS_FILE = path.join(DASHBOARD_ROOT, "runs", ".ozon-blocks.json");
-const BLOCK_MS = 6 * 60 * 60 * 1000;
+const BLOCK_MS = 2 * 60 * 1000;
 
 function readArg(flag) {
   const index = process.argv.indexOf(flag);
