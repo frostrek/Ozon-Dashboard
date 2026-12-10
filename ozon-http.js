@@ -4,7 +4,7 @@ import tls from 'node:tls';
 
 const HOST = 'api-seller.ozon.ru';
 const GAP_MS = 2000;
-const BLOCK_MS = 6 * 60 * 60 * 1000;
+const BLOCK_MS = 2 * 60 * 1000; // 2-minute cooldown if Ozon persists with 429 after retries
 const STAMP = path.join(process.cwd(), 'runs', '.ozon-rate');
 const BLOCKS = path.join(process.cwd(), 'runs', '.ozon-blocks.json');
 const LOCK = `${STAMP}.lock`;
@@ -43,15 +43,18 @@ function blocks() {
 }
 
 function pauseMessage(until) {
-  const hours = Math.max(1, Math.ceil((until - Date.now()) / (60 * 60 * 1000)));
-  return `Ozon is pausing this seller account after too many requests. No further request will be sent for about ${hours} hours, so the pause is not refreshed.`;
+  const secs = Math.max(10, Math.ceil((until - Date.now()) / 1000));
+  const label = secs >= 60 ? `${Math.ceil(secs / 60)} minute(s)` : `${secs} seconds`;
+  return `Ozon rate-limited this seller account after too many requests. Retrying automatically in about ${label}.`;
 }
 
 export function ozonPauseReason(clientId) {
   const id = String(clientId || '').trim();
   if (!id) return '';
   const until = Number(blocks()[id]) || 0;
-  return until > Date.now() ? pauseMessage(until) : '';
+  // Cap to BLOCK_MS so legacy 6-hour blocks expire immediately on deploy
+  if (until <= Date.now() || until - Date.now() > BLOCK_MS) return '';
+  return pauseMessage(until);
 }
 
 function rememberBlock(clientId) {
@@ -229,7 +232,15 @@ export async function ozonPost(url, body, headers = {}, timeoutMs = 30_000) {
     await pace(clientId);
     try {
       const response = await sendOnce(url, body, headers, timeoutMs);
-      if (response.status === 429) throw rateLimitError(clientId);
+      if (response.status === 429) {
+        if (attempt < maxAttempts) {
+          const waitSec = attempt * 10;
+          announce(`Ozon rate-limited (429). Waiting ${waitSec} seconds, then retrying (${attempt}/${maxAttempts - 1}).`);
+          await sleep(waitSec * 1000);
+          continue;
+        }
+        throw rateLimitError(clientId);
+      }
       if ((response.status === 502 || response.status === 503 || response.status === 504) && attempt < maxAttempts) {
         const waitSec = attempt * 6;
         announce(`Ozon returned HTTP ${response.status}. Waiting ${waitSec} seconds, then retrying (${attempt}/${maxAttempts - 1}).`);
