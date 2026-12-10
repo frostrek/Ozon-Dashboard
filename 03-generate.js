@@ -307,8 +307,8 @@ async function launchChrome() {
 async function htmlToPdf(browser, html) {
   const page = await browser.newPage();
   try {
-    page.setDefaultNavigationTimeout(20000);
-    page.setDefaultTimeout(20000);
+    page.setDefaultNavigationTimeout(90000);
+    page.setDefaultTimeout(90000);
     await page.setRequestInterception(true);
     page.on("request", (request) => {
       const type = request.resourceType();
@@ -318,10 +318,11 @@ async function htmlToPdf(browser, html) {
       }
       return request.continue();
     });
-    await page.setContent(html, { waitUntil: "domcontentloaded", timeout: 15000 });
+    await page.setContent(html, { waitUntil: "domcontentloaded", timeout: 60000 });
     return await page.pdf({
       format: "A4",
       printBackground: true,
+      timeout: 90000,
       margin: { top: "10mm", bottom: "10mm", left: "10mm", right: "10mm" },
     });
   } finally {
@@ -394,7 +395,7 @@ export async function renderOrdersToPdf(orders) {
   const template = Handlebars.compile(await readFile(path.join(process.cwd(), "template.html"), "utf8"));
   const imageCache = await imageCacheFor(list);
   const browser = await launchChrome();
-  const chunkSize = 25;
+  const chunkSize = 15;
 
   try {
     if (list.length <= chunkSize) {

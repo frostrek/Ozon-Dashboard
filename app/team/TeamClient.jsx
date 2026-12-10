@@ -2,6 +2,12 @@
 
 import { useState } from 'react';
 import ConfirmDialog from '../components/ConfirmDialog';
+import TypeSelect from '../components/TypeSelect';
+
+const ROLE_OPTIONS = [
+  { id: 'MEMBER', label: 'Account Manager (Scoped to selected accounts)' },
+  { id: 'SUPER_ADMIN', label: 'Super Admin (All accounts + Team & Settings)' },
+];
 
 const PERM_OPTIONS = [
   { id: 'orders', label: 'Orders & Labels' },
@@ -189,14 +195,13 @@ export default function TeamClient({ initialUsers = [], initialInvites = [], acc
             </label>
             <label style={{ display: 'grid', gap: 5, fontSize: 12.5, fontWeight: 600, color: '#334155' }}>
               Role
-              <select
+              <TypeSelect
                 value={role}
-                onChange={(e) => setRole(e.target.value)}
-                style={{ padding: '9px 12px', borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 13.5, background: '#FFFFFF' }}
-              >
-                <option value="MEMBER">Account Manager (Scoped to selected accounts)</option>
-                <option value="SUPER_ADMIN">Super Admin (All accounts + Team &amp; Settings)</option>
-              </select>
+                options={ROLE_OPTIONS}
+                onChange={setRole}
+                label="Select role"
+                searchPlaceholder="Filter roles..."
+              />
             </label>
           </div>
 
@@ -412,14 +417,13 @@ export default function TeamClient({ initialUsers = [], initialInvites = [], acc
             <form onSubmit={saveEditUser} style={{ display: 'grid', gap: 12 }}>
               <label style={{ display: 'grid', gap: 4, fontSize: 12.5, fontWeight: 600 }}>
                 Role
-                <select
+                <TypeSelect
                   value={editingUser.role}
-                  onChange={(e) => setEditingUser({ ...editingUser, role: e.target.value })}
-                  style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #CBD5E1' }}
-                >
-                  <option value="MEMBER">Account Manager</option>
-                  <option value="SUPER_ADMIN">Super Admin</option>
-                </select>
+                  options={ROLE_OPTIONS}
+                  onChange={(nextRole) => setEditingUser({ ...editingUser, role: nextRole })}
+                  label="Select role"
+                  searchPlaceholder="Filter roles..."
+                />
               </label>
 
               {editingUser.role !== 'SUPER_ADMIN' && (

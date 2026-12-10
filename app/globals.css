@@ -4705,11 +4705,13 @@ button.file-link {
   border: none;
   color: #DC2626;
   font-weight: 650;
-  padding: 0;
+  padding: 4px 8px;
+  border-radius: 6px;
 }
 
 .prod-delete:hover {
-  color: #B91C1C;
+  background: #FEE2E2;
+  color: #991B1B;
 }
 
 .prod-open,
@@ -12668,6 +12670,11 @@ input[type="checkbox"]:checked {
   background-position: center;
   background-repeat: no-repeat;
   background-size: 12px 12px;
+}
+
+input[type="checkbox"]:checked:hover:not(:disabled) {
+  background-color: #094844;
+  border-color: #094844;
 }
 
 input[type="checkbox"]:disabled {
