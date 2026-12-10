@@ -116,6 +116,14 @@ export async function POST(request) {
     status: true,
     created_at: true,
     raw_json: true,
+    account: {
+      select: {
+        id: true,
+        name: true,
+        client_id: true,
+        api_key: true,
+      },
+    },
   };
   let rows = [];
   if (ids.length > 0) {
