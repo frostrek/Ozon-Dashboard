@@ -3,7 +3,7 @@ import path from 'node:path';
 import tls from 'node:tls';
 
 const HOST = 'api-seller.ozon.ru';
-const GAP_MS = 2000;
+const GAP_MS = 700;
 const BLOCK_MS = 2 * 60 * 1000; // 2-minute cooldown if Ozon persists with 429 after retries
 const STAMP = path.join(process.cwd(), 'runs', '.ozon-rate');
 const BLOCKS = path.join(process.cwd(), 'runs', '.ozon-blocks.json');
