@@ -914,7 +914,12 @@ export default function OrdersClient({ orders, statusCounts, accounts, currentSt
       });
       if (!response.ok) {
         const data = await response.json().catch(() => ({}));
-        setPdfError(data.error || 'The manifest PDF could not be created.');
+        setPdfError(
+          data.error ||
+          (response.status === 504
+            ? 'Manifest PDF timed out on the server. Please try again.'
+            : `The manifest PDF could not be created (HTTP ${response.status}).`),
+        );
         return;
       }
       const blob = await response.blob();

@@ -395,7 +395,7 @@ export async function renderOrdersToPdf(orders) {
   const template = Handlebars.compile(await readFile(path.join(process.cwd(), "template.html"), "utf8"));
   const imageCache = await imageCacheFor(list);
   const browser = await launchChrome();
-  const chunkSize = 15;
+  const chunkSize = 20;
 
   try {
     if (list.length <= chunkSize) {
@@ -403,10 +403,24 @@ export async function renderOrdersToPdf(orders) {
       return Buffer.from(await htmlToPdf(browser, template({ orders: prepared })));
     }
 
-    const merged = await PDFDocument.create();
+    const chunks = [];
     for (let index = 0; index < list.length; index += chunkSize) {
-      const batch = list.slice(index, index + chunkSize).map((order) => prepareOrder(order, imageCache));
-      const bytes = await htmlToPdf(browser, template({ orders: batch }));
+      chunks.push(list.slice(index, index + chunkSize).map((order) => prepareOrder(order, imageCache)));
+    }
+
+    const chunkBuffers = new Array(chunks.length);
+    const CONCURRENCY = 2;
+    for (let i = 0; i < chunks.length; i += CONCURRENCY) {
+      const slice = chunks.slice(i, i + CONCURRENCY);
+      await Promise.all(
+        slice.map(async (batch, offset) => {
+          chunkBuffers[i + offset] = await htmlToPdf(browser, template({ orders: batch }));
+        }),
+      );
+    }
+
+    const merged = await PDFDocument.create();
+    for (const bytes of chunkBuffers) {
       const doc = await PDFDocument.load(bytes);
       const copied = await merged.copyPages(doc, doc.getPageIndices());
       copied.forEach((page) => merged.addPage(page));
