@@ -129,10 +129,17 @@ function withActiveKey(url) {
 }
 
 function buildSearchUrl(keyword, page = 1) {
+  const raw = String(keyword || "").trim();
+  const bestSellerMatch = raw.match(/^(?:amazon\s+)?best\s*sellers?(?:\s+in)?\s+(.+)$/i);
+  const cleanQuery = bestSellerMatch ? bestSellerMatch[1].trim() : raw;
+
   const amazonUrl = new URL("https://www.amazon.in/s");
-  amazonUrl.searchParams.set("k", keyword);
+  amazonUrl.searchParams.set("k", cleanQuery || raw);
   amazonUrl.searchParams.set("i", "aps");
   amazonUrl.searchParams.set("primeEligible", "1");
+  if (bestSellerMatch || /\bbest\s*sellers?\b/i.test(raw)) {
+    amazonUrl.searchParams.set("s", "exact-aware-popularity-rank");
+  }
   amazonUrl.searchParams.set("page", page);
 
   const scraperUrl = new URL("https://api.scraperapi.com/");
@@ -637,6 +644,13 @@ export async function runScraper(keyword = KEYWORD, brandFilter = null, minRatin
 
   const isStrict = !!brandFilter;
   const cleanBrand = brandFilter ? brandFilter.toLowerCase().trim() : null;
+  const trimmedKeyword = String(keyword || "").trim();
+  const searchQuery = cleanBrand
+    ? (!trimmedKeyword
+        ? brandFilter.trim()
+        : (trimmedKeyword.toLowerCase().includes(cleanBrand) ? trimmedKeyword : `${brandFilter.trim()} ${trimmedKeyword}`))
+    : trimmedKeyword;
+  const targetCandidates = productLimit ? Math.ceil(productLimit * 2.5) : 0;
 
   console.log("=== M1+M3 — Amazon.in Scraper ===");
   console.log(`Keyword    : "${keyword}"`);
@@ -677,7 +691,7 @@ export async function runScraper(keyword = KEYWORD, brandFilter = null, minRatin
         break;
     }
 
-    const url = buildSearchUrl(keyword, page);
+    const url = buildSearchUrl(searchQuery, page);
     process.stdout.write(`  Page ${page}... `);
     
     try {
@@ -701,8 +715,9 @@ export async function runScraper(keyword = KEYWORD, brandFilter = null, minRatin
       let skippedOnPage = 0;
       for (const item of results) {
           const itemBrand = item.brand || "";
-          const isBrandMatch = !cleanBrand || itemBrand.toLowerCase().includes(cleanBrand);
-          const isTypeMatch = matchesType(item.name, keyword);
+          const itemTitle = item.name || "";
+          const isBrandMatch = !cleanBrand || `${itemBrand} ${itemTitle}`.toLowerCase().includes(cleanBrand);
+          const isTypeMatch = matchesType(itemTitle, trimmedKeyword || searchQuery);
 
           if (isBrandMatch && isTypeMatch) {
               const asinKey = String(item.asin || "").trim().toUpperCase();
@@ -730,12 +745,12 @@ export async function runScraper(keyword = KEYWORD, brandFilter = null, minRatin
         consecutiveEmptyPages = 0;
       }
 
-      if (productLimit && freshAsins.size >= productLimit) {
-        console.log(`  Target of ${productLimit} new product(s) found. Stopping search.`);
+      if (targetCandidates && freshAsins.size >= targetCandidates) {
+        console.log(`  Collected ${freshAsins.size} candidates for target ${productLimit}. Stopping search.`);
         break;
       }
-      if (productLimit && page >= plannedLastPage && freshAsins.size < productLimit) {
-        console.log(`  ${freshAsins.size}/${productLimit} new products after the requested pages. Checking the next page.`);
+      if (productLimit && page >= plannedLastPage && freshAsins.size < targetCandidates) {
+        console.log(`  ${freshAsins.size}/${targetCandidates} candidate products after the requested pages. Checking the next page.`);
       }
       
       const pageDelay = 300;
