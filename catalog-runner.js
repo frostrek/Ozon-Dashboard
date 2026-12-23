@@ -483,7 +483,7 @@ async function collectProducts(modules) {
   }
   log("info", `Scraping "${keyword}"${brand ? ` / ${brand}` : ""} for ${pages} page(s), starting at page ${startPage}.`);
   const rules = normalizeRules(job.scrapeRules);
-  const scraped = await modules.scraper.runScraper(keyword, brand, rules.minRating, 5, 150, pages, startPage, {
+  const scraped = await modules.scraper.runScraper(keyword, brand, rules.minRating, 8, 80, pages, startPage, {
     maxProducts: target,
     knownAsins: [...known],
     applyWeightGate: job.applyWeightGate !== false,
@@ -492,6 +492,14 @@ async function collectProducts(modules) {
     scrapeRules: rules,
     outputFile: `m1-m3-output-${job.runId}.json`,
     shouldStop: cancelled,
+    onProduct: async (product, count) => {
+      if (modules.db?.saveProduct) {
+        await modules.db.saveProduct(product).catch(() => {});
+      }
+      if (count % 5 === 0 || count === target) {
+        writeStatus({ progress: { ...state.progress, scraped: count } });
+      }
+    },
   });
   log("info", `Scrape returned ${scraped.length} product(s).`);
   let already = 0;

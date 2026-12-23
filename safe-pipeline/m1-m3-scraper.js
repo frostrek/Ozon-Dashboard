@@ -813,6 +813,9 @@ export async function runScraper(keyword = KEYWORD, brandFilter = null, minRatin
       return false;
     }
     products.push(product);
+    if (typeof options.onProduct === "function") {
+      Promise.resolve(options.onProduct(product, products.length)).catch(() => {});
+    }
     return true;
   };
   const masterSet = new Set(detailQueue.map(i => i.asin));
