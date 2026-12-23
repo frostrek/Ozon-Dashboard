@@ -46,7 +46,7 @@ export async function POST(req) {
   }
   const current = readStatus();
   const updatedMs = current.updatedAt ? new Date(current.updatedAt).getTime() : 0;
-  const isStale = !Number.isFinite(updatedMs) || (Date.now() - updatedMs > 25 * 60 * 1000);
+  const isStale = !Number.isFinite(updatedMs) || (Date.now() - updatedMs > 5 * 60 * 1000);
   if (current.running && !isStale) {
     return NextResponse.json({ error: 'A product sync is already running.', ...current }, { status: 409 });
   }

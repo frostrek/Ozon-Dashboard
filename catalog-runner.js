@@ -483,7 +483,7 @@ async function collectProducts(modules) {
   }
   log("info", `Scraping "${keyword}"${brand ? ` / ${brand}` : ""} for ${pages} page(s), starting at page ${startPage}.`);
   const rules = normalizeRules(job.scrapeRules);
-  const scraped = await modules.scraper.runScraper(keyword, brand, rules.minRating, 8, 80, pages, startPage, {
+  const scraped = await modules.scraper.runScraper(keyword, brand, rules.minRating, 6, 100, pages, startPage, {
     maxProducts: target,
     knownAsins: [...known],
     applyWeightGate: job.applyWeightGate !== false,
