@@ -136,7 +136,6 @@ function buildSearchUrl(keyword, page = 1) {
   const amazonUrl = new URL("https://www.amazon.in/s");
   amazonUrl.searchParams.set("k", cleanQuery || raw);
   amazonUrl.searchParams.set("i", "aps");
-  amazonUrl.searchParams.set("primeEligible", "1");
   if (bestSellerMatch || /\bbest\s*sellers?\b/i.test(raw)) {
     amazonUrl.searchParams.set("s", "exact-aware-popularity-rank");
   }
@@ -677,6 +676,7 @@ export async function runScraper(keyword = KEYWORD, brandFilter = null, minRatin
   const lastPageAllowed = productLimit ? SAFETY_PAGE_LIMIT : plannedLastPage;
   let page = startPage;
   let consecutiveEmptyPages = 0;
+  let retriedEmptyStart = false;
   let skippedKnown = 0;
   const freshAsins = new Set();
 
@@ -706,6 +706,12 @@ export async function runScraper(keyword = KEYWORD, brandFilter = null, minRatin
       ];
       
       if (results.length === 0) {
+        if (page === startPage && !retriedEmptyStart) {
+          retriedEmptyStart = true;
+          currentSessionId = String(Math.floor(Math.random() * 1000000));
+          process.stdout.write("Empty page 1, retrying with fresh session...\n");
+          continue;
+        }
         process.stdout.write("No more results.\n");
         break;
       }
