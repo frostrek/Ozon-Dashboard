@@ -17,13 +17,16 @@ export async function GET(request) {
     const account = scope.filter || 'all';
 
     const db = await getMongoDb();
-    const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+    const sinceDate = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+    const sinceIso = sinceDate.toISOString();
 
     const matchStage = {
       status: { $ne: 'cancelled' },
       $or: [
-        { in_process_at: { $gte: since } },
-        { created_at: { $gte: since } },
+        { in_process_at: { $gte: sinceDate } },
+        { in_process_at: { $gte: sinceIso } },
+        { created_at: { $gte: sinceDate } },
+        { created_at: { $gte: sinceIso } },
       ],
     };
     if (account !== 'all') {
