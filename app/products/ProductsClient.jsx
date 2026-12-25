@@ -412,12 +412,63 @@ export default function ProductsClient({
   const [editingCell, setEditingCell] = useState(null);
   const [isQuickSaving, setIsQuickSaving] = useState(false);
   const [quickFeedback, setQuickFeedback] = useState(null);
+  const [bulkPriceOpen, setBulkPriceOpen] = useState(false);
+  const [bulkPriceScope, setBulkPriceScope] = useState('selected');
+  const [bulkPriceMode, setBulkPriceMode] = useState('percent');
+  const [bulkPriceValue, setBulkPriceValue] = useState('20');
+  const [bulkPriceBusy, setBulkPriceBusy] = useState(false);
+  const [bulkPriceError, setBulkPriceError] = useState('');
 
   useEffect(() => {
     if (!quickFeedback) return;
     const t = setTimeout(() => setQuickFeedback(null), 4000);
     return () => clearTimeout(t);
   }, [quickFeedback]);
+
+  async function submitBulkPrice(event) {
+    event.preventDefault();
+    if (bulkPriceBusy) return;
+    const val = Number(bulkPriceValue);
+    if (!Number.isFinite(val) || val === 0) {
+      setBulkPriceError('Enter a non-zero price adjustment (e.g. 20 for +20%).');
+      return;
+    }
+    setBulkPriceBusy(true);
+    setBulkPriceError('');
+    try {
+      const payload = {
+        mode: bulkPriceMode,
+        value: val,
+        ...(bulkPriceScope === 'selected' && selection.length > 0
+          ? { ids: selection }
+          : {
+              filter: {
+                tab: activeTab,
+                account: filterAccount,
+                list: listFilter,
+                q: search,
+              },
+            }),
+      };
+      const res = await fetch('/api/products/price/bulk', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Bulk price update failed.');
+      setBulkPriceOpen(false);
+      setQuickFeedback({
+        type: data.failed > 0 && data.updated === 0 ? 'error' : 'success',
+        message: `✓ Updated ${data.updated} product price(s) on Ozon${data.failed ? ` (${data.failed} failed)` : ''}.`,
+      });
+      reloadProducts();
+    } catch (err) {
+      setBulkPriceError(err.message || 'Bulk price update failed.');
+    } finally {
+      setBulkPriceBusy(false);
+    }
+  }
 
   function startEditing(p, field) {
     setEditingCell({
@@ -931,6 +982,17 @@ export default function ProductsClient({
             <ActionIcon name="sync" />
             {syncing ? 'Syncing...' : 'Sync from Ozon'}
           </button>
+          <button
+            type="button"
+            className="dash-outline"
+            onClick={() => {
+              setBulkPriceError('');
+              setBulkPriceScope(selection.length > 0 ? 'selected' : 'filtered');
+              setBulkPriceOpen(true);
+            }}
+          >
+            Bulk Price Update
+          </button>
           <button type="button" className="dash-outline" onClick={() => { setNotice(''); setUploading(true); }}><ActionIcon name="up" />Upload spreadsheet</button>
           <button type="button" className="dash-primary" onClick={() => { setNotice(''); setVariantParent(null); setAdding(true); }}><ActionIcon name="plus" />Add product</button>
         </div>
@@ -1302,6 +1364,90 @@ export default function ProductsClient({
             router.refresh();
           }}
         />
+      )}
+
+      {bulkPriceOpen && (
+        <div className="confirm-backdrop" onClick={() => { if (!bulkPriceBusy) setBulkPriceOpen(false); }}>
+          <div className="confirm-card" style={{ maxWidth: 460, textAlign: 'left', padding: '22px 24px' }} onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ margin: '0 0 6px', fontSize: 17, color: '#0F2E2B' }}>Bulk Price Update</h2>
+            <p style={{ margin: '0 0 14px', fontSize: 12.5, color: '#5A7572' }}>
+              Adjust prices in bulk and push them directly to Ozon Seller.
+            </p>
+            <form onSubmit={submitBulkPrice} style={{ display: 'grid', gap: 12 }}>
+              <div style={{ display: 'grid', gap: 6, fontSize: 12.5, fontWeight: 600 }}>
+                Apply To
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                  {selection.length > 0 && (
+                    <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                      <input
+                        type="radio"
+                        name="bulkPriceScope"
+                        checked={bulkPriceScope === 'selected'}
+                        onChange={() => setBulkPriceScope('selected')}
+                      />
+                      Selected ({selection.length})
+                    </label>
+                  )}
+                  <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, cursor: 'pointer' }}>
+                    <input
+                      type="radio"
+                      name="bulkPriceScope"
+                      checked={bulkPriceScope === 'filtered'}
+                      onChange={() => setBulkPriceScope('filtered')}
+                    />
+                    All matching products ({total.toLocaleString('en-US')})
+                  </label>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+                <label style={{ display: 'grid', gap: 4, fontSize: 12.5, fontWeight: 600 }}>
+                  Adjustment Type
+                  <select
+                    value={bulkPriceMode}
+                    onChange={(e) => setBulkPriceMode(e.target.value)}
+                    style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #CBD5E1', background: '#FFFFFF' }}
+                  >
+                    <option value="percent">Percentage (%)</option>
+                    <option value="fixed">Fixed Amount ($)</option>
+                  </select>
+                </label>
+                <label style={{ display: 'grid', gap: 4, fontSize: 12.5, fontWeight: 600 }}>
+                  {bulkPriceMode === 'percent' ? 'Change (%)' : 'Change ($)'}
+                  <input
+                    type="number"
+                    step="0.01"
+                    required
+                    value={bulkPriceValue}
+                    onChange={(e) => setBulkPriceValue(e.target.value)}
+                    placeholder={bulkPriceMode === 'percent' ? 'e.g. 20' : 'e.g. 5'}
+                    style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #CBD5E1' }}
+                  />
+                </label>
+              </div>
+
+              <div style={{ padding: '10px 12px', borderRadius: 8, background: '#F8FBFA', border: '1px solid #E2ECEA', fontSize: 12.5, color: '#0F2E2B' }}>
+                Example: <strong>$10.00</strong> →{' '}
+                <strong>
+                  ${(
+                    bulkPriceMode === 'fixed'
+                      ? Math.max(0, 10 + (Number(bulkPriceValue) || 0))
+                      : Math.max(0, 10 * (1 + (Number(bulkPriceValue) || 0) / 100))
+                  ).toFixed(2)}
+                </strong>
+              </div>
+
+              {bulkPriceError && <p className="notice notice-error" style={{ margin: 0 }}>{bulkPriceError}</p>}
+
+              <div className="confirm-actions" style={{ marginTop: 6 }}>
+                <button type="button" className="dash-outline" disabled={bulkPriceBusy} onClick={() => setBulkPriceOpen(false)}>Cancel</button>
+                <button type="submit" className="dash-primary" disabled={bulkPriceBusy} style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: '#10756F', color: '#FFFFFF', fontWeight: 700 }}>
+                  {bulkPriceBusy ? 'Updating Ozon...' : 'Push New Prices to Ozon'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
     </div>
   );

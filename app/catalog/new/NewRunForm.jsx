@@ -229,7 +229,17 @@ export default function NewRunForm({ accounts, activeRun = null }) {
     setError('');
     const trimmedKeyword = keyword.trim();
     if (!trimmedKeyword) {
-      setError(scrapeMode === 'asins' ? 'Paste at least one Amazon ASIN.' : 'Enter a category or keyword to scrape.');
+      setError(
+        scrapeMode === 'asins'
+          ? 'Paste at least one Amazon ASIN.'
+          : scrapeMode === 'url'
+            ? 'Paste an Amazon URL (bestseller, brand store, category, or search link).'
+            : 'Enter a category or keyword to scrape.',
+      );
+      return;
+    }
+    if (scrapeMode === 'url' && !/^https?:\/\/([^/]+\.)?amazon\./i.test(trimmedKeyword)) {
+      setError('Enter a valid Amazon URL (e.g. https://www.amazon.in/gp/bestsellers/...).');
       return;
     }
     const selected = chosenCategory();
@@ -270,6 +280,7 @@ export default function NewRunForm({ accounts, activeRun = null }) {
           mode: 'bulk',
           action: 'preview',
           keyword: trimmedKeyword,
+          sourceUrl: scrapeMode === 'url' ? trimmedKeyword : '',
           asins: parsedAsins,
           brand: brand.trim(),
           pages: pageCount,
@@ -358,6 +369,13 @@ export default function NewRunForm({ accounts, activeRun = null }) {
               >
                 Paste ASINs
               </button>
+              <button
+                type="button"
+                className={scrapeMode === 'url' ? 'is-on' : ''}
+                onClick={() => setScrapeMode('url')}
+              >
+                By Amazon URL
+              </button>
             </div>
           </div>
 
@@ -394,6 +412,17 @@ export default function NewRunForm({ accounts, activeRun = null }) {
                 onChange={(event) => setKeyword(event.target.value)}
                 placeholder="B0D6Y4MDLY, B0D4F77ZLB, B0DGX67T1L"
                 style={{ fontFamily: 'monospace', fontSize: 13 }}
+              />
+            </label>
+          ) : scrapeMode === 'url' ? (
+            <label className="field" style={{ marginTop: 14 }}>
+              <span className="field-label">Amazon Page URL (Bestseller, Brand Store, Category, or Search)</span>
+              <input
+                type="url"
+                value={keyword}
+                onChange={(event) => setKeyword(event.target.value)}
+                placeholder="https://www.amazon.in/gp/bestsellers/grocery/..."
+                style={{ fontSize: 13 }}
               />
             </label>
           ) : (

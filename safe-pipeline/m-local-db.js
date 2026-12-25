@@ -104,7 +104,25 @@ export async function upsertProducts(products) {
   let inserted = 0;
   for (const p of products || []) {
     if (!p?.asin) continue;
-    const existing = await collection.findOne({ asin: p.asin }, { projection: { image_urls: 1 } });
+    const existing = await collection.findOne(
+      { asin: p.asin },
+      {
+        projection: {
+          image_urls: 1,
+          manually_edited: 1,
+          edited_fields: 1,
+          name: 1,
+          russian_title: 1,
+          brand: 1,
+          price_inr: 1,
+          price_usd: 1,
+          old_price_usd: 1,
+          weight_grams: 1,
+          description: 1,
+          upload_as_variant: 1,
+        },
+      },
+    );
     const incomingImages = serialize(p.image_urls);
     const imageUrls = !existing || hasHttpImage(incomingImages) ? incomingImages : existing.image_urls;
     const fields = {
@@ -137,6 +155,14 @@ export async function upsertProducts(products) {
       scrape_status: p.scrape_status ?? "enriched",
       updated_at: nowStamp(),
     };
+    if (existing?.manually_edited) {
+      const edited = Array.isArray(existing.edited_fields) ? existing.edited_fields : [];
+      for (const key of edited) {
+        if (existing[key] !== undefined) fields[key] = existing[key];
+      }
+      fields.manually_edited = true;
+      fields.edited_fields = edited;
+    }
     if (!existing) fields.scraped_at = p.scraped_at ?? nowStamp();
     await collection.updateOne(
       { asin: p.asin },
@@ -146,6 +172,11 @@ export async function upsertProducts(products) {
     if (!existing) inserted += 1;
   }
   return inserted;
+}
+
+export async function saveProduct(product) {
+  if (!product?.asin) return 0;
+  return upsertProducts([product]);
 }
 
 export async function fillMissingImages(products) {

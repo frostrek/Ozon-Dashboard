@@ -708,7 +708,9 @@ export async function pushProductToOzon(p, inrUsdRate, options) {
   // CRITICAL: modelGroupName MUST be identical for all pack variants.
   // Always use parent_asin (the base ASIN without -P2/-P3 suffix) so
   // Pack of 1/2/3/4 all share the same model group and get grouped by Ozon.
-  const baseAsin = p.parent_asin || p.asin.replace(/-P\d+$/, '');
+  const baseAsin = p.upload_as_variant === false
+    ? p.asin
+    : (p.parent_asin || p.asin.replace(/-P\d+$/, ''));
   const modelGroupName = `${p.brand || ""} ${baseAsin}`.trim().slice(0, 255);
 
   // --- FINAL HASHTAG GATE (OZON COMPLIANCE — ABSOLUTE LAST LINE OF DEFENSE) ---

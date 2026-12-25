@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import ListPager from '../../components/ListPager';
+import ConfirmDialog from '../../components/ConfirmDialog';
 import { FETCH_SIZE, UI_BATCH, useBatchScroll } from '../../hooks/useBatchScroll';
 
 function money(value) {
@@ -34,6 +35,9 @@ export default function ScrapedList({
 
   // Optimization 1: One-Click Import to Products
   const [importingAsin, setImportingAsin] = useState('');
+  const [editingProduct, setEditingProduct] = useState(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [confirmState, setConfirmState] = useState(null);
   const [importedMap, setImportedMap] = useState({});
   const [importNotice, setImportNotice] = useState(null);
 
@@ -94,39 +98,92 @@ export default function ScrapedList({
     }
   }
 
-  async function deleteProduct(product) {
+  function deleteProduct(product) {
     const asin = product?.asin;
     if (!asin || deleting) return;
-    if (!window.confirm(`Delete “${product.name || asin}”? This cannot be undone.`)) return;
-    setDeleting(asin);
-    setDeleteError('');
-    try {
-      const response = await fetch(`/api/catalog/scraped?asin=${encodeURIComponent(asin)}`, { method: 'DELETE' });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || 'The scraped product could not be deleted.');
-      scroll.removeByKey(asin);
-      setSelectedAsins((prev) => prev.filter((id) => id !== asin));
-    } catch (error) {
-      setDeleteError(error.message);
-    } finally {
-      setDeleting('');
-    }
+    setConfirmState({
+      title: `Delete “${product.name || asin}”?`,
+      message: 'This cannot be undone.',
+      confirmLabel: 'Delete',
+      tone: 'danger',
+      onConfirm: async () => {
+        setDeleting(asin);
+        setDeleteError('');
+        try {
+          const response = await fetch(`/api/catalog/scraped?asin=${encodeURIComponent(asin)}`, { method: 'DELETE' });
+          const data = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(data.error || 'The scraped product could not be deleted.');
+          scroll.removeByKey(asin);
+          setSelectedAsins((prev) => prev.filter((id) => id !== asin));
+          setConfirmState(null);
+        } catch (error) {
+          setDeleteError(error.message);
+          setConfirmState(null);
+        } finally {
+          setDeleting('');
+        }
+      },
+    });
   }
 
-  async function handleBulkDelete() {
+  function handleBulkDelete() {
     if (!selectedAsins.length || bulkDeleting) return;
-    if (!window.confirm(`Delete all ${selectedAsins.length} selected products? This cannot be undone.`)) return;
-    setBulkDeleting(true);
+    setConfirmState({
+      title: `Delete ${selectedAsins.length} selected products?`,
+      message: 'This cannot be undone.',
+      confirmLabel: `Delete (${selectedAsins.length})`,
+      tone: 'danger',
+      onConfirm: async () => {
+        setBulkDeleting(true);
+        try {
+          for (const asin of selectedAsins) {
+            await fetch(`/api/catalog/scraped?asin=${encodeURIComponent(asin)}`, { method: 'DELETE' });
+            scroll.removeByKey(asin);
+          }
+          setSelectedAsins([]);
+          setConfirmState(null);
+        } catch {
+          setDeleteError('Some items could not be deleted.');
+          setConfirmState(null);
+        } finally {
+          setBulkDeleting(false);
+        }
+      },
+    });
+  }
+
+  async function saveEditScraped(event) {
+    event.preventDefault();
+    if (!editingProduct || savingEdit) return;
+    setSavingEdit(true);
     try {
-      for (const asin of selectedAsins) {
-        await fetch(`/api/catalog/scraped?asin=${encodeURIComponent(asin)}`, { method: 'DELETE' });
-        scroll.removeByKey(asin);
-      }
-      setSelectedAsins([]);
+      const res = await fetch('/api/catalog/scraped', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          asin: editingProduct.asin,
+          name: editingProduct.name,
+          russian_title: editingProduct.russian_title,
+          brand: editingProduct.brand,
+          price_inr: editingProduct.price_inr,
+          weight_grams: editingProduct.weight_grams,
+          description: editingProduct.description,
+          upload_as_variant: editingProduct.upload_as_variant,
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Could not save changes.');
+      const target = scroll.items.find((p) => p.asin === editingProduct.asin);
+      if (target && data.product) Object.assign(target, data.product);
+      setImportNotice({
+        type: 'success',
+        message: `✓ Saved edits for ${editingProduct.asin} (protected from re-run overwrite).`,
+      });
+      setEditingProduct(null);
     } catch (err) {
-      setDeleteError('Some items could not be deleted.');
+      setImportNotice({ type: 'error', message: err.message });
     } finally {
-      setBulkDeleting(false);
+      setSavingEdit(false);
     }
   }
 
@@ -372,6 +429,24 @@ export default function ScrapedList({
                       )}
                       <button
                         type="button"
+                        className="dash-outline"
+                        style={{ padding: '4px 9px', fontSize: 11.5, borderRadius: 7 }}
+                        onClick={() => setEditingProduct({
+                          asin: product.asin,
+                          name: product.name || '',
+                          russian_title: product.russian_title || '',
+                          brand: product.brand || '',
+                          price_inr: product.price_inr ?? '',
+                          weight_grams: product.weight_grams ?? '',
+                          description: product.description || '',
+                          upload_as_variant: product.upload_as_variant !== false,
+                        })}
+                        title="Edit scraped product before upload"
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
                         className="scraped-del-btn"
                         disabled={deleting === product.asin}
                         onClick={() => deleteProduct(product)}
@@ -402,6 +477,101 @@ export default function ScrapedList({
           onPage={scroll.goToPage}
         />
       ) : null}
+
+      {editingProduct && (
+        <div className="confirm-backdrop" onClick={() => { if (!savingEdit) setEditingProduct(null); }}>
+          <div className="confirm-card" style={{ maxWidth: 540, textAlign: 'left', padding: '22px 24px' }} onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ margin: '0 0 4px', fontSize: 17, color: '#0F2E2B' }}>Edit Scraped Product</h2>
+            <p style={{ margin: '0 0 14px', fontSize: 12, color: '#5A7572' }}>
+              ASIN: <strong>{editingProduct.asin}</strong> · Saved edits are locked so re-runs won&apos;t overwrite them.
+            </p>
+            <form onSubmit={saveEditScraped} style={{ display: 'grid', gap: 10 }}>
+              <label style={{ display: 'grid', gap: 4, fontSize: 12.5, fontWeight: 600 }}>
+                Product Title (English)
+                <input
+                  required
+                  value={editingProduct.name}
+                  onChange={(e) => setEditingProduct({ ...editingProduct, name: e.target.value })}
+                  style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #CBD5E1' }}
+                />
+              </label>
+              <label style={{ display: 'grid', gap: 4, fontSize: 12.5, fontWeight: 600 }}>
+                Russian Title
+                <input
+                  value={editingProduct.russian_title}
+                  onChange={(e) => setEditingProduct({ ...editingProduct, russian_title: e.target.value })}
+                  style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #CBD5E1' }}
+                />
+              </label>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+                <label style={{ display: 'grid', gap: 4, fontSize: 12.5, fontWeight: 600 }}>
+                  Brand
+                  <input
+                    value={editingProduct.brand}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, brand: e.target.value })}
+                    style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #CBD5E1' }}
+                  />
+                </label>
+                <label style={{ display: 'grid', gap: 4, fontSize: 12.5, fontWeight: 600 }}>
+                  Price (INR)
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={editingProduct.price_inr}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, price_inr: e.target.value })}
+                    style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #CBD5E1' }}
+                  />
+                </label>
+                <label style={{ display: 'grid', gap: 4, fontSize: 12.5, fontWeight: 600 }}>
+                  Weight (g)
+                  <input
+                    type="number"
+                    min="0"
+                    value={editingProduct.weight_grams}
+                    onChange={(e) => setEditingProduct({ ...editingProduct, weight_grams: e.target.value })}
+                    style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #CBD5E1' }}
+                  />
+                </label>
+              </div>
+              <label style={{ display: 'grid', gap: 4, fontSize: 12.5, fontWeight: 600 }}>
+                Description
+                <textarea
+                  rows={3}
+                  value={editingProduct.description}
+                  onChange={(e) => setEditingProduct({ ...editingProduct, description: e.target.value })}
+                  style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #CBD5E1', resize: 'vertical' }}
+                />
+              </label>
+              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: '#0F2E2B', cursor: 'pointer', marginTop: 2 }}>
+                <input
+                  type="checkbox"
+                  checked={editingProduct.upload_as_variant}
+                  onChange={(e) => setEditingProduct({ ...editingProduct, upload_as_variant: e.target.checked })}
+                />
+                Group as Variant on Ozon (uncheck to upload as a single standalone product)
+              </label>
+              <div className="confirm-actions" style={{ marginTop: 10 }}>
+                <button type="button" className="dash-outline" disabled={savingEdit} onClick={() => setEditingProduct(null)}>Cancel</button>
+                <button type="submit" className="dash-primary" disabled={savingEdit} style={{ padding: '8px 16px', borderRadius: 8, border: 'none', background: '#10756F', color: '#FFFFFF', fontWeight: 700 }}>
+                  {savingEdit ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      <ConfirmDialog
+        open={Boolean(confirmState)}
+        title={confirmState?.title}
+        message={confirmState?.message}
+        confirmLabel={confirmState?.confirmLabel}
+        tone={confirmState?.tone || 'danger'}
+        busy={Boolean(deleting || bulkDeleting)}
+        onConfirm={confirmState?.onConfirm}
+        onClose={() => setConfirmState(null)}
+      />
     </>
   );
 }

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { deleteScrapedProduct, listScrapedProducts } from '../../../../lib/catalog/scrapedProducts';
+import { deleteScrapedProduct, listScrapedProducts, updateScrapedProduct } from '../../../../lib/catalog/scrapedProducts';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,6 +18,23 @@ export async function GET(request) {
     return NextResponse.json(data);
   } catch (error) {
     return NextResponse.json({ error: error.message || 'Scraped products could not be loaded.' }, { status: 500 });
+  }
+}
+
+export async function PATCH(request) {
+  const body = await request.json().catch(() => ({}));
+  const asin = String(body.asin || '').trim();
+  if (!asin) {
+    return NextResponse.json({ error: 'ASIN is required.' }, { status: 400 });
+  }
+  try {
+    const updated = await updateScrapedProduct(asin, body);
+    if (!updated) {
+      return NextResponse.json({ error: 'That scraped product was not found.' }, { status: 404 });
+    }
+    return NextResponse.json({ ok: true, product: updated });
+  } catch (error) {
+    return NextResponse.json({ error: error.message || 'Could not update scraped product.' }, { status: 500 });
   }
 }
 

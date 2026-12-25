@@ -152,6 +152,36 @@ function buildSearchUrl(keyword, page = 1) {
   return scraperUrl.toString();
 }
 
+function buildPaginatedAmazonUrl(rawUrl, page = 1) {
+  const target = new URL(rawUrl);
+  if (page > 1) {
+    const isBestSellerOrGp = /\/(?:gp\/bestsellers|zgbs|bestsellers)\b/i.test(target.pathname);
+    target.searchParams.set(isBestSellerOrGp ? "pg" : "page", String(page));
+  }
+  return target.toString();
+}
+
+function buildRawScraperUrl(targetUrl) {
+  const scraperUrl = new URL("https://api.scraperapi.com/");
+  scraperUrl.searchParams.set("api_key", activeKey() || Bun.env.SCRAPER_API_KEY || "");
+  scraperUrl.searchParams.set("url", targetUrl);
+  scraperUrl.searchParams.set("country_code", "in");
+  scraperUrl.searchParams.set("keep_headers", "true");
+  scraperUrl.searchParams.set("session_number", currentSessionId);
+  return scraperUrl.toString();
+}
+
+function extractAsinsFromHtml(html) {
+  const found = new Set();
+  const text = String(html || "");
+  const dpRegex = /\/dp\/([A-Z0-9]{10})(?:[/?#"'&]|$)/g;
+  const dataAsinRegex = /data-asin=["']([A-Z0-9]{10})["']/g;
+  let m;
+  while ((m = dataAsinRegex.exec(text)) !== null) found.add(m[1].toUpperCase());
+  while ((m = dpRegex.exec(text)) !== null) found.add(m[1].toUpperCase());
+  return [...found].map((asin) => ({ asin, name: "", brand: "", price: null }));
+}
+
 function buildDetailUrl(asin) {
   const scraperUrl = new URL("https://api.scraperapi.com/");
   scraperUrl.searchParams.set("api_key", activeKey() || Bun.env.SCRAPER_API_KEY || "");
@@ -162,6 +192,36 @@ function buildDetailUrl(asin) {
   scraperUrl.searchParams.set("keep_headers", "true");
   scraperUrl.searchParams.set("session_number", currentSessionId);
   return scraperUrl.toString();
+}
+
+function buildPaginatedAmazonUrl(rawUrl, page = 1) {
+  const target = new URL(rawUrl);
+  if (page > 1) {
+    const isBestSellerOrGp = /\/(?:gp\/bestsellers|zgbs|bestsellers)\b/i.test(target.pathname);
+    target.searchParams.set(isBestSellerOrGp ? "pg" : "page", String(page));
+  }
+  return target.toString();
+}
+
+function buildRawScraperUrl(targetUrl) {
+  const scraperUrl = new URL("https://api.scraperapi.com/");
+  scraperUrl.searchParams.set("api_key", activeKey() || Bun.env.SCRAPER_API_KEY || "");
+  scraperUrl.searchParams.set("url", targetUrl);
+  scraperUrl.searchParams.set("country_code", "in");
+  scraperUrl.searchParams.set("keep_headers", "true");
+  scraperUrl.searchParams.set("session_number", currentSessionId);
+  return scraperUrl.toString();
+}
+
+function extractAsinsFromHtml(html) {
+  const found = new Set();
+  const text = String(html || "");
+  const dpRegex = /\/dp\/([A-Z0-9]{10})(?:[/?#"'&]|$)/g;
+  const dataAsinRegex = /data-asin=["']([A-Z0-9]{10})["']/g;
+  let m;
+  while ((m = dataAsinRegex.exec(text)) !== null) found.add(m[1].toUpperCase());
+  while ((m = dpRegex.exec(text)) !== null) found.add(m[1].toUpperCase());
+  return [...found].map((asin) => ({ asin, name: "", brand: "", price: null }));
 }
 
 // ─── Fetch helper ─────────────────────────────────────────────────────────────
@@ -691,19 +751,30 @@ export async function runScraper(keyword = KEYWORD, brandFilter = null, minRatin
         break;
     }
 
-    const url = buildSearchUrl(searchQuery, page);
+    const sourceUrl = String(options.sourceUrl || "").trim();
+    const url = sourceUrl
+      ? buildRawScraperUrl(buildPaginatedAmazonUrl(sourceUrl, page))
+      : buildSearchUrl(searchQuery, page);
     process.stdout.write(`  Page ${page}... `);
-    
+
     try {
-      const data = await fetchJson(url, `search_p${page}`);
-      
-      // Include organic results and common sponsored result keys from ScraperAPI
-      const results = [
-        ...(data?.results ?? []).map((item) => ({ ...item, _sponsored: Boolean(item?.sponsored || item?.is_sponsored || item?.isSponsored) })),
-        ...(data?.ads ?? []).map((item) => ({ ...item, _sponsored: true })),
-        ...(data?.sponsored_products ?? []).map((item) => ({ ...item, _sponsored: true })),
-        ...(data?.paid ?? []).map((item) => ({ ...item, _sponsored: true })),
-      ];
+      let results = [];
+      if (sourceUrl) {
+        const res = await fetch(url, { signal: AbortSignal.timeout(45_000) });
+        if (!res.ok) throw new Error(`ScraperAPI HTTP ${res.status}`);
+        const html = await res.text();
+        results = extractAsinsFromHtml(html);
+      } else {
+        const data = await fetchJson(url, `search_p${page}`);
+
+        // Include organic results and common sponsored result keys from ScraperAPI
+        results = [
+          ...(data?.results ?? []).map((item) => ({ ...item, _sponsored: Boolean(item?.sponsored || item?.is_sponsored || item?.isSponsored) })),
+          ...(data?.ads ?? []).map((item) => ({ ...item, _sponsored: true })),
+          ...(data?.sponsored_products ?? []).map((item) => ({ ...item, _sponsored: true })),
+          ...(data?.paid ?? []).map((item) => ({ ...item, _sponsored: true })),
+        ];
+      }
       
       if (results.length === 0) {
         if (page === startPage && !retriedEmptyStart) {
