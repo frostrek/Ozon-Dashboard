@@ -162,7 +162,7 @@ export default function RestockRadar({ accounts = [] }) {
                       {r.daysLeft >= 999 ? '999+' : `${r.daysLeft}d`}
                     </td>
                     <td style={{ padding: '10px 12px', textAlign: 'right' }}>
-                      ${r.revenue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      ${Number(r.revenue || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
                     <td style={{ padding: '10px 12px' }}>
                       <span
