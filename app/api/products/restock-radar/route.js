@@ -76,30 +76,30 @@ export async function GET(request) {
     const offerIds = [...new Set(topOrdered.map((r) => r.offerId))];
     const productDocs = offerIds.length
       ? await prisma.product.findMany({
-          where: { offer_id: { in: offerIds } },
+          where: { sku: { in: offerIds } },
           select: {
             account_id: true,
-            offer_id: true,
+            sku: true,
             name: true,
             price: true,
-            stock_present: true,
-            stock_reserved: true,
+            stock: true,
+            reserved_stock: true,
           },
         })
       : [];
 
     const productMap = new Map();
     for (const p of productDocs) {
-      productMap.set(`${p.account_id}::${p.offer_id}`, p);
-      if (!productMap.has(`::${p.offer_id}`)) {
-        productMap.set(`::${p.offer_id}`, p);
+      productMap.set(`${p.account_id}::${p.sku}`, p);
+      if (!productMap.has(`::${p.sku}`)) {
+        productMap.set(`::${p.sku}`, p);
       }
     }
 
     const rows = topOrdered.map((item) => {
       const prod = productMap.get(`${item.accountId}::${item.offerId}`) || productMap.get(`::${item.offerId}`) || {};
-      const stock = Number(prod.stock_present ?? 0);
-      const reserved = Number(prod.stock_reserved ?? 0);
+      const stock = Number(prod.stock ?? 0);
+      const reserved = Number(prod.reserved_stock ?? 0);
       const dailyVelocity = Number((item.unitsSold / days).toFixed(2));
       const daysLeft = stock <= 0 ? 0 : dailyVelocity > 0 ? Math.round(stock / dailyVelocity) : 999;
 
