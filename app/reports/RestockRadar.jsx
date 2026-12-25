@@ -42,16 +42,19 @@ export default function RestockRadar({ accounts = [] }) {
   const [days, setDays] = useState(30);
   const [account, setAccount] = useState('all');
   const [urgency, setUrgency] = useState('all');
-  const [loading, setLoading] = useState(true);
+  const initialCached = radarCache.get('30:all:all');
+  const [loading, setLoading] = useState(!initialCached);
   const [error, setError] = useState('');
-  const [rows, setRows] = useState([]);
-  const [summary, setSummary] = useState({
-    totalWinners: 0,
-    outOfStock: 0,
-    critical: 0,
-    low: 0,
-    totalRevenue: 0,
-  });
+  const [rows, setRows] = useState(initialCached?.rows || []);
+  const [summary, setSummary] = useState(
+    initialCached?.summary || {
+      totalWinners: 0,
+      outOfStock: 0,
+      critical: 0,
+      low: 0,
+      totalRevenue: 0,
+    }
+  );
 
   useEffect(() => {
     let active = true;
