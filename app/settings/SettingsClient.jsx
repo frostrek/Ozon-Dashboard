@@ -26,17 +26,41 @@ export default function SettingsClient() {
   const [error, setError] = useState('');
 
   const [scraperKeys, setScraperKeys] = useState([]);
+  const [selectedKeyId, setSelectedKeyId] = useState('auto');
+  const [loadingCredits, setLoadingCredits] = useState(false);
   const [newKey, setNewKey] = useState('');
   const [newKeyLabel, setNewKeyLabel] = useState('');
   const [savingKey, setSavingKey] = useState(false);
 
   async function loadScraperKeys() {
+    setLoadingCredits(true);
     try {
       const res = await fetch('/api/settings/scraper-keys', { cache: 'no-store' });
       const data = await res.json();
       if (Array.isArray(data?.keys)) setScraperKeys(data.keys);
+      if (data?.selectedKeyId) setSelectedKeyId(data.selectedKeyId);
     } catch {
       // ignore
+    } finally {
+      setLoadingCredits(false);
+    }
+  }
+
+  async function selectScraperKey(id) {
+    setSelectedKeyId(id);
+    setMessage('');
+    setError('');
+    try {
+      const res = await fetch('/api/settings/scraper-keys', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ selectedKeyId: id }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || 'Could not select ScraperAPI key.');
+      setMessage(id === 'auto' ? 'Auto-rotate enabled for all ScraperAPI keys.' : 'Selected ScraperAPI key will be used first.');
+    } catch (err) {
+      setError(err.message || 'Could not select ScraperAPI key.');
     }
   }
 
@@ -375,11 +399,48 @@ export default function SettingsClient() {
       )}
 
       <section className="card" style={{ padding: 24, borderRadius: 16 }}>
-        <div style={{ marginBottom: 16 }}>
-          <h2 style={{ fontSize: 18, fontWeight: 700, margin: 0, color: '#0F172A' }}>ScraperAPI Keys</h2>
-          <p style={{ fontSize: 13, color: '#64748B', margin: '4px 0 0' }}>
-            Add your own ScraperAPI key when existing keys run out of credits. Team keys are tried first, then server .env keys.
-          </p>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
+          <div>
+            <h2 style={{ fontSize: 18, fontWeight: 700, margin: 0, color: '#0F172A' }}>ScraperAPI Keys</h2>
+            <p style={{ fontSize: 13, color: '#64748B', margin: '4px 0 0' }}>
+              Add your own ScraperAPI key, check remaining credits, and choose which key to use first.
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button
+              type="button"
+              onClick={() => selectScraperKey('auto')}
+              style={{
+                padding: '6px 12px',
+                borderRadius: 8,
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: 'pointer',
+                border: selectedKeyId === 'auto' ? '1px solid #047857' : '1px solid #CBD5E1',
+                background: selectedKeyId === 'auto' ? '#ECFDF5' : '#FFFFFF',
+                color: selectedKeyId === 'auto' ? '#047857' : '#334155',
+              }}
+            >
+              {selectedKeyId === 'auto' ? '✓ Auto-rotate all' : 'Auto-rotate all'}
+            </button>
+            <button
+              type="button"
+              onClick={loadScraperKeys}
+              disabled={loadingCredits}
+              style={{
+                padding: '6px 12px',
+                borderRadius: 8,
+                fontSize: 12,
+                fontWeight: 600,
+                cursor: 'pointer',
+                border: '1px solid #CBD5E1',
+                background: '#FFFFFF',
+                color: '#334155',
+              }}
+            >
+              {loadingCredits ? 'Checking...' : 'Refresh Credits'}
+            </button>
+          </div>
         </div>
 
         <div
@@ -451,7 +512,7 @@ export default function SettingsClient() {
                   background: '#F8FAFC',
                 }}
               >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
                   <span style={{ fontWeight: 600, fontSize: 13, color: '#0F172A' }}>{item.label}</span>
                   <code style={{ fontSize: 12, color: '#475569', background: '#E2E8F0', padding: '2px 8px', borderRadius: 6 }}>
                     {item.masked}
@@ -459,25 +520,59 @@ export default function SettingsClient() {
                   <span style={{ fontSize: 11, color: item.source === 'ui' ? '#059669' : '#64748B', fontWeight: 600 }}>
                     {item.source === 'ui' ? 'Added in UI' : 'Server .env'}
                   </span>
+                  {item.credits && item.credits.remaining !== null ? (
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 700,
+                        padding: '2px 8px',
+                        borderRadius: 999,
+                        background: item.credits.remaining > 0 ? '#DCFCE7' : '#FEE2E2',
+                        color: item.credits.remaining > 0 ? '#166534' : '#991B1B',
+                      }}
+                    >
+                      {item.credits.remaining.toLocaleString()} / {item.credits.limit.toLocaleString()} left
+                    </span>
+                  ) : item.credits?.error ? (
+                    <span style={{ fontSize: 11, color: '#94A3B8' }}>Credits: {item.credits.error}</span>
+                  ) : null}
                 </div>
-                {item.source === 'ui' && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <button
                     type="button"
-                    onClick={() => removeScraperKey(item.id)}
+                    onClick={() => selectScraperKey(item.id)}
                     style={{
-                      background: 'transparent',
-                      border: '1px solid #FCA5A5',
-                      color: '#DC2626',
-                      borderRadius: 6,
                       padding: '4px 10px',
+                      borderRadius: 6,
                       fontSize: 12,
                       fontWeight: 600,
                       cursor: 'pointer',
+                      border: selectedKeyId === item.id ? '1px solid #047857' : '1px solid #CBD5E1',
+                      background: selectedKeyId === item.id ? '#ECFDF5' : '#FFFFFF',
+                      color: selectedKeyId === item.id ? '#047857' : '#334155',
                     }}
                   >
-                    Remove
+                    {selectedKeyId === item.id ? '✓ Active' : 'Use This Key'}
                   </button>
-                )}
+                  {item.source === 'ui' && (
+                    <button
+                      type="button"
+                      onClick={() => removeScraperKey(item.id)}
+                      style={{
+                        background: 'transparent',
+                        border: '1px solid #FCA5A5',
+                        color: '#DC2626',
+                        borderRadius: 6,
+                        padding: '4px 10px',
+                        fontSize: 12,
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Remove
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
           </div>

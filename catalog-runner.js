@@ -485,14 +485,36 @@ async function collectProducts(modules) {
   try {
     const { getMongoDb } = await import("./lib/mongo.js");
     const db = await getMongoDb();
-    const uiKeyDocs = await db.collection("scraper_api_keys").find({}).sort({ addedAt: -1 }).toArray();
+    const [uiKeyDocs, activeSetting] = await Promise.all([
+      db.collection("scraper_api_keys").find({}).sort({ addedAt: -1 }).toArray(),
+      db.collection("scraper_api_settings").findOne({ _id: "active" }),
+    ]);
+    const existingRaw = [Bun.env.SCRAPER_API_KEYS, Bun.env.SCRAPER_API_KEY].filter(Boolean).join(",");
+    const envKeys = [...new Set(existingRaw.split(/[\s,;]+/).map((k) => k.trim()).filter(Boolean))];
     const uiKeys = uiKeyDocs.map((d) => String(d.key || "").trim()).filter(Boolean);
-    if (uiKeys.length) {
-      const existing = [Bun.env.SCRAPER_API_KEYS, Bun.env.SCRAPER_API_KEY].filter(Boolean).join(",");
-      const merged = [...new Set([...uiKeys, ...existing.split(/[\s,;]+/).filter(Boolean)])].join(",");
+
+    let preferredKey = "";
+    const selectedId = String(activeSetting?.selectedKeyId || "auto");
+    if (selectedId !== "auto") {
+      if (selectedId.startsWith("env-")) {
+        const idx = Number(selectedId.slice(4));
+        if (Number.isInteger(idx) && envKeys[idx]) preferredKey = envKeys[idx];
+      } else {
+        const found = uiKeyDocs.find((d) => String(d._id) === selectedId);
+        if (found?.key) preferredKey = String(found.key).trim();
+      }
+    }
+
+    const ordered = [preferredKey, ...uiKeys, ...envKeys].filter(Boolean);
+    const merged = [...new Set(ordered)].join(",");
+    if (merged) {
       Bun.env.SCRAPER_API_KEYS = merged;
       process.env.SCRAPER_API_KEYS = merged;
-      log("info", `Loaded ${uiKeys.length} team ScraperAPI key(s) from dashboard settings.`);
+      if (preferredKey) {
+        log("info", `Using selected ScraperAPI key (${preferredKey.slice(0, 4)}...${preferredKey.slice(-4)}) first.`);
+      } else if (uiKeys.length) {
+        log("info", `Loaded ${uiKeys.length} team ScraperAPI key(s) from dashboard settings.`);
+      }
     }
   } catch {
     // Non-fatal: falls back to .env keys

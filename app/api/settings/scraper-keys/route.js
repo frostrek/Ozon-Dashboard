@@ -14,32 +14,75 @@ function getEnvKeys() {
   return [...new Set(raw.split(/[\s,;]+/).map((k) => k.trim()).filter(Boolean))];
 }
 
-export async function GET() {
+async function fetchKeyCredits(key) {
   try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4500);
+    const res = await fetch(`https://api.scraperapi.com/account?api_key=${encodeURIComponent(key)}`, {
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+    clearTimeout(timer);
+    if (!res.ok) return { error: `HTTP ${res.status}`, remaining: null, limit: null };
+    const data = await res.json();
+    const limit = Number(data?.requestLimit ?? 0);
+    const used = Number(data?.requestCount ?? 0);
+    return {
+      remaining: Math.max(0, limit - used),
+      limit,
+      used,
+      error: null,
+    };
+  } catch {
+    return { error: 'Timeout', remaining: null, limit: null };
+  }
+}
+
+export async function GET(request) {
+  try {
+    const { searchParams } = new URL(request.url);
+    const checkCredits = searchParams.get('credits') !== '0';
+
     const db = await getMongoDb();
-    const docs = await db
-      .collection('scraper_api_keys')
-      .find({})
-      .sort({ addedAt: -1 })
-      .toArray();
+    const [docs, activeSetting] = await Promise.all([
+      db.collection('scraper_api_keys').find({}).sort({ addedAt: -1 }).toArray(),
+      db.collection('scraper_api_settings').findOne({ _id: 'active' }),
+    ]);
 
-    const uiKeys = docs.map((d) => ({
-      id: String(d._id),
-      masked: maskKey(d.key),
-      label: d.label || 'Team Key',
-      source: 'ui',
-      addedAt: d.addedAt || null,
+    const rawKeys = [
+      ...docs.map((d) => ({
+        id: String(d._id),
+        rawKey: String(d.key || '').trim(),
+        label: d.label || 'Team Key',
+        source: 'ui',
+        addedAt: d.addedAt || null,
+      })),
+      ...getEnvKeys().map((k, idx) => ({
+        id: `env-${idx}`,
+        rawKey: k,
+        label: `Server .env #${idx + 1}`,
+        source: 'env',
+        addedAt: null,
+      })),
+    ];
+
+    const creditsList = checkCredits
+      ? await Promise.all(rawKeys.map((item) => fetchKeyCredits(item.rawKey)))
+      : rawKeys.map(() => null);
+
+    const keys = rawKeys.map((item, idx) => ({
+      id: item.id,
+      masked: maskKey(item.rawKey),
+      label: item.label,
+      source: item.source,
+      addedAt: item.addedAt,
+      credits: creditsList[idx],
     }));
 
-    const envKeys = getEnvKeys().map((k, idx) => ({
-      id: `env-${idx}`,
-      masked: maskKey(k),
-      label: `Server .env #${idx + 1}`,
-      source: 'env',
-      addedAt: null,
-    }));
-
-    return NextResponse.json({ keys: [...uiKeys, ...envKeys] });
+    return NextResponse.json({
+      keys,
+      selectedKeyId: activeSetting?.selectedKeyId || 'auto',
+    });
   } catch (error) {
     return NextResponse.json({ error: error.message || 'Could not load ScraperAPI keys.' }, { status: 500 });
   }
@@ -70,6 +113,22 @@ export async function POST(request) {
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json({ error: error.message || 'Could not save ScraperAPI key.' }, { status: 500 });
+  }
+}
+
+export async function PATCH(request) {
+  try {
+    const body = await request.json().catch(() => ({}));
+    const selectedKeyId = String(body.selectedKeyId || 'auto').trim() || 'auto';
+    const db = await getMongoDb();
+    await db.collection('scraper_api_settings').updateOne(
+      { _id: 'active' },
+      { $set: { selectedKeyId, updatedAt: new Date().toISOString() } },
+      { upsert: true }
+    );
+    return NextResponse.json({ ok: true, selectedKeyId });
+  } catch (error) {
+    return NextResponse.json({ error: error.message || 'Could not update selected ScraperAPI key.' }, { status: 500 });
   }
 }
 
