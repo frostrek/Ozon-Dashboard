@@ -20,13 +20,10 @@ export async function GET(request) {
     const sinceDate = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
     const where = {
       status: { not: 'cancelled' },
-      in_process_at: { gte: sinceDate },
+      created_at: { gte: sinceDate },
     };
     if (account !== 'all') {
-      const numericAccount = Number(account);
-      if (Number.isFinite(numericAccount)) {
-        where.account_id = numericAccount;
-      }
+      where.account_id = String(account);
     }
 
     const [orders, accountNames] = await Promise.all([
