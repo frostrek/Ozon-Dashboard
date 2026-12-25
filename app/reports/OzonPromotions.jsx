@@ -272,6 +272,31 @@ export default function OzonPromotions({ accounts = [] }) {
           </table>
         </div>
       )}
+
+      <div
+        className="card"
+        style={{
+          padding: '14px 18px',
+          borderRadius: 12,
+          background: '#F8FAFC',
+          border: '1px solid #E2E8F0',
+          fontSize: 13,
+          color: '#334155',
+        }}
+      >
+        <div style={{ fontWeight: 700, color: '#0F172A', marginBottom: 6 }}>
+          What is Ozon Promotions &amp; How to Use It
+        </div>
+        <p style={{ margin: '0 0 8px', color: '#475569' }}>
+          Ozon Promotions (&ldquo;Actions&rdquo; / Boosting) are official Ozon campaigns. Enrolling eligible products gives them a promo badge and higher placement in Ozon search, which directly increases views and orders.
+        </p>
+        <ol style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 4 }}>
+          <li>Select your <strong>Ozon Account</strong> from the dropdown above.</li>
+          <li>Click <strong>View Eligible</strong> on any promotion to see which of your products qualify.</li>
+          <li>Check the <strong>Max Promo Price</strong> and <strong>Discount %</strong>, then tick only the products whose margin still works for you.</li>
+          <li>Click <strong>Enroll Selected</strong> — Ozon will activate those products in the campaign immediately.</li>
+        </ol>
+      </div>
     </div>
   );
 }

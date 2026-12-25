@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/prisma';
 import { requireApiSession, resolveAccountScope } from '../../../../lib/rbac';
+import { translateBulk } from '../../../../lib/labels/utils/translate';
 
 export const dynamic = 'force-dynamic';
 
@@ -51,11 +52,19 @@ export async function GET(request) {
         );
       }
       const actions = Array.isArray(data?.result) ? data.result : [];
+      const titles = actions.map((a) => String(a.title || ''));
+      let translatedTitles = titles;
+      try {
+        translatedTitles = await translateBulk(titles);
+      } catch {
+        // fallback to original Russian titles
+      }
       return NextResponse.json({
         account: { id: account.id, name: account.name },
-        actions: actions.map((a) => ({
+        actions: actions.map((a, idx) => ({
           id: a.id,
-          title: a.title,
+          title: translatedTitles[idx] || a.title,
+          originalTitle: a.title,
           dateStart: a.date_start,
           dateEnd: a.date_end,
           potentialCount: a.potential_products_count ?? 0,
