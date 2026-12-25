@@ -108,18 +108,24 @@ export async function GET(request) {
       else if (daysLeft <= 7) urgency = 'critical';
       else if (daysLeft <= 14) urgency = 'low';
 
+      const unitPrice = Number(prod.price ?? 0);
+      const revenue = item.revenue > 0 ? item.revenue : unitPrice * item.unitsSold;
+      const resolvedAccountName =
+        (typeof accountNames?.get === 'function' ? accountNames.get(item.accountId) : accountNames?.[item.accountId]) ||
+        `Account #${item.accountId}`;
+
       return {
         offerId: item.offerId,
         sku: item.sku,
         accountId: String(item.accountId),
-        accountName: accountNames[item.accountId] || `Account #${item.accountId}`,
+        accountName: resolvedAccountName,
         title: prod.name || item.name || item.offerId,
-        price: Number(prod.price ?? 0),
+        price: unitPrice,
         stock,
         reserved,
         unitsSold: item.unitsSold,
         orderCount: item.orderCount,
-        revenue: Number(item.revenue.toFixed(2)),
+        revenue: Number(revenue.toFixed(2)),
         dailyVelocity,
         daysLeft,
         urgency,
