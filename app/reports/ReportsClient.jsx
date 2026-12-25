@@ -3,6 +3,7 @@
 import { useState, useMemo } from 'react';
 import ListPager from '../components/ListPager';
 import { FETCH_SIZE, UI_BATCH, useBatchScroll } from '../hooks/useBatchScroll';
+import RestockRadar from './RestockRadar';
 
 function fmtDate(dateStr) {
   if (!dateStr) return '—';
@@ -18,6 +19,7 @@ function fmtDate(dateStr) {
 }
 
 export default function ReportsClient({ initialReports = [], total = 0, accounts = [] }) {
+  const [activeTab, setActiveTab] = useState('runs');
   const [statusFilter, setStatusFilter] = useState('all');
   const [accountFilter, setAccountFilter] = useState('all');
   const [refreshing, setRefreshing] = useState(false);
@@ -62,6 +64,45 @@ export default function ReportsClient({ initialReports = [], total = 0, accounts
 
   return (
     <div className="reports-page-wrap">
+      <div style={{ display: 'flex', gap: 8, marginBottom: 18 }}>
+        <button
+          type="button"
+          onClick={() => setActiveTab('runs')}
+          style={{
+            padding: '8px 16px',
+            borderRadius: 10,
+            fontSize: 13,
+            fontWeight: 600,
+            cursor: 'pointer',
+            border: activeTab === 'runs' ? '1px solid #047857' : '1px solid #CBD5E1',
+            background: activeTab === 'runs' ? '#047857' : '#FFFFFF',
+            color: activeTab === 'runs' ? '#FFFFFF' : '#334155',
+          }}
+        >
+          Catalog Runs
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('radar')}
+          style={{
+            padding: '8px 16px',
+            borderRadius: 10,
+            fontSize: 13,
+            fontWeight: 600,
+            cursor: 'pointer',
+            border: activeTab === 'radar' ? '1px solid #047857' : '1px solid #CBD5E1',
+            background: activeTab === 'radar' ? '#047857' : '#FFFFFF',
+            color: activeTab === 'radar' ? '#FFFFFF' : '#334155',
+          }}
+        >
+          Top-Seller & Restock Radar
+        </button>
+      </div>
+
+      {activeTab === 'radar' ? (
+        <RestockRadar accounts={accounts} />
+      ) : (
+        <>
       {/* Top Header & Controls Row (Clean, single horizontal line) */}
       <div
         className="reports-top-bar"
@@ -329,6 +370,8 @@ export default function ReportsClient({ initialReports = [], total = 0, accounts
           noun="reports"
           onPage={scroll.goToPage}
         />
+      )}
+        </>
       )}
     </div>
   );
