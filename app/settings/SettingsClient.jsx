@@ -382,6 +382,32 @@ export default function SettingsClient() {
           </p>
         </div>
 
+        <div
+          style={{
+            marginBottom: 16,
+            padding: '12px 14px',
+            borderRadius: 10,
+            background: '#F0FDF4',
+            border: '1px solid #BBF7D0',
+            fontSize: 13,
+            color: '#14532D',
+          }}
+        >
+          <div style={{ fontWeight: 700, marginBottom: 6 }}>How to get a new ScraperAPI key:</div>
+          <ol style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 4 }}>
+            <li>
+              Open{' '}
+              <a href="https://www.scraperapi.com" target="_blank" rel="noreferrer" style={{ color: '#047857', fontWeight: 600 }}>
+                scraperapi.com
+              </a>{' '}
+              and click <strong>Start Free Trial</strong> (free plan includes 5,000 API credits).
+            </li>
+            <li>Sign up with your email and verify your account.</li>
+            <li>Log in to the <strong>ScraperAPI Dashboard</strong> — your <strong>API Key</strong> is displayed at the top of the Home page.</li>
+            <li>Copy the key, paste it below, add a label (e.g. <em>Team Key 2</em>), and click <strong>Add Key</strong>.</li>
+          </ol>
+        </div>
+
         <form onSubmit={addScraperKey} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
           <input
             type="text"
