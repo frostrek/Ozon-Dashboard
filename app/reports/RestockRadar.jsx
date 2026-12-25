@@ -9,6 +9,35 @@ const URGENCY_BADGE = {
   healthy: { label: 'Healthy', bg: '#DCFCE7', color: '#166534' },
 };
 
+const radarCache = new Map();
+
+function getIssueAndSolution(r) {
+  const target30d = Math.max(1, Math.ceil((r.dailyVelocity || 0) * 30));
+  const needed = Math.max(1, target30d - (r.stock || 0));
+  if (r.urgency === 'out_of_stock') {
+    return {
+      issue: 'Out of stock — losing Ozon search rank',
+      solution: `Restock ${target30d} units (30d supply)`,
+    };
+  }
+  if (r.urgency === 'critical') {
+    return {
+      issue: `Only ${r.daysLeft}d of stock left`,
+      solution: `Urgent: restock ${needed} units`,
+    };
+  }
+  if (r.urgency === 'low') {
+    return {
+      issue: `Running low (${r.daysLeft}d left)`,
+      solution: `Plan restock of ${needed} units`,
+    };
+  }
+  return {
+    issue: 'No stock issue',
+    solution: 'Maintain current stock',
+  };
+}
+
 export default function RestockRadar({ accounts = [] }) {
   const [days, setDays] = useState(30);
   const [account, setAccount] = useState('all');
@@ -26,6 +55,17 @@ export default function RestockRadar({ accounts = [] }) {
 
   useEffect(() => {
     let active = true;
+    const cacheKey = `${days}:${account}:${urgency}`;
+    const cached = radarCache.get(cacheKey);
+    if (cached && Date.now() - cached.ts < 60000) {
+      setRows(cached.rows);
+      setSummary(cached.summary);
+      setLoading(false);
+      return () => {
+        active = false;
+      };
+    }
+
     setLoading(true);
     setError('');
     fetch(
@@ -36,7 +76,10 @@ export default function RestockRadar({ accounts = [] }) {
       .then((data) => {
         if (!active) return;
         if (data?.error) throw new Error(data.error);
-        setRows(Array.isArray(data?.rows) ? data.rows : []);
+        const nextRows = Array.isArray(data?.rows) ? data.rows : [];
+        const nextSummary = data?.summary || summary;
+        radarCache.set(cacheKey, { ts: Date.now(), rows: nextRows, summary: nextSummary });
+        setRows(nextRows);
         if (data?.summary) setSummary(data.summary);
       })
       .catch((err) => {
@@ -128,24 +171,26 @@ export default function RestockRadar({ accounts = [] }) {
               <th style={{ textAlign: 'right', padding: '10px 12px' }}>Days Left</th>
               <th style={{ textAlign: 'right', padding: '10px 12px' }}>Revenue</th>
               <th style={{ textAlign: 'left', padding: '10px 12px' }}>Status</th>
+              <th style={{ textAlign: 'left', padding: '10px 12px' }}>Issue &amp; Solution</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={8} style={{ padding: 24, textAlign: 'center', color: '#64748B' }}>
+                <td colSpan={9} style={{ padding: 24, textAlign: 'center', color: '#64748B' }}>
                   Analyzing order velocity and stock levels...
                 </td>
               </tr>
             ) : rows.length === 0 ? (
               <tr>
-                <td colSpan={8} style={{ padding: 24, textAlign: 'center', color: '#64748B' }}>
+                <td colSpan={9} style={{ padding: 24, textAlign: 'center', color: '#64748B' }}>
                   No matching products found for this filter.
                 </td>
               </tr>
             ) : (
               rows.map((r) => {
                 const badge = URGENCY_BADGE[r.urgency] || URGENCY_BADGE.healthy;
+                const { issue, solution } = getIssueAndSolution(r);
                 return (
                   <tr key={`${r.accountId}-${r.offerId}`} style={{ borderTop: '1px solid #E2E8F0' }}>
                     <td style={{ padding: '10px 12px', maxWidth: 320 }}>
@@ -177,6 +222,14 @@ export default function RestockRadar({ accounts = [] }) {
                       >
                         {badge.label}
                       </span>
+                    </td>
+                    <td style={{ padding: '10px 12px', minWidth: 210 }}>
+                      <div style={{ fontSize: 12, fontWeight: 600, color: r.urgency === 'healthy' ? '#64748B' : '#991B1B' }}>
+                        {issue}
+                      </div>
+                      <div style={{ fontSize: 11, color: '#047857', fontWeight: 600 }}>
+                        → {solution}
+                      </div>
                     </td>
                   </tr>
                 );
