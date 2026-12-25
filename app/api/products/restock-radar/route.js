@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/prisma';
-import { accountNamesById } from '../../../../lib/accountNames';
 import { requireApiSession, resolveAccountScope } from '../../../../lib/rbac';
 
 export const dynamic = 'force-dynamic';
@@ -26,7 +25,7 @@ export async function GET(request) {
       where.account_id = String(account);
     }
 
-    const [orders, accountNames] = await Promise.all([
+    const [orders, accountRows] = await Promise.all([
       prisma.order.findMany({
         where,
         select: {
@@ -35,8 +34,9 @@ export async function GET(request) {
         },
         take: 15000,
       }),
-      accountNamesById(),
+      prisma.account.findMany({ select: { id: true, name: true } }),
     ]);
+    const accountNames = Object.fromEntries(accountRows.map((a) => [a.id, a.name]));
 
     const agg = new Map();
     for (const ord of orders) {

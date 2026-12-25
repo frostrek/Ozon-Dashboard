@@ -199,7 +199,7 @@ export default function RestockRadar({ accounts = [] }) {
                       </div>
                       <div style={{ fontSize: 11, color: '#64748B' }}>{r.offerId}</div>
                     </td>
-                    <td style={{ padding: '10px 12px' }}>{r.accountName}</td>
+                    <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>{r.accountName}</td>
                     <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 600 }}>{r.unitsSold}</td>
                     <td style={{ padding: '10px 12px', textAlign: 'right' }}>{r.dailyVelocity}/day</td>
                     <td style={{ padding: '10px 12px', textAlign: 'right', fontWeight: 600 }}>{r.stock}</td>
@@ -209,9 +209,11 @@ export default function RestockRadar({ accounts = [] }) {
                     <td style={{ padding: '10px 12px', textAlign: 'right' }}>
                       ${Number(r.revenue || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
-                    <td style={{ padding: '10px 12px' }}>
+                    <td style={{ padding: '10px 12px', whiteSpace: 'nowrap' }}>
                       <span
                         style={{
+                          display: 'inline-block',
+                          whiteSpace: 'nowrap',
                           padding: '3px 9px',
                           borderRadius: 999,
                           fontSize: 11,
