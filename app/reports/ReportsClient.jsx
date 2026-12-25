@@ -4,6 +4,7 @@ import { useState, useMemo } from 'react';
 import ListPager from '../components/ListPager';
 import { FETCH_SIZE, UI_BATCH, useBatchScroll } from '../hooks/useBatchScroll';
 import RestockRadar from './RestockRadar';
+import OzonPromotions from './OzonPromotions';
 
 function fmtDate(dateStr) {
   if (!dateStr) return '—';
@@ -97,10 +98,28 @@ export default function ReportsClient({ initialReports = [], total = 0, accounts
         >
           Top-Seller & Restock Radar
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('promotions')}
+          style={{
+            padding: '8px 16px',
+            borderRadius: 10,
+            fontSize: 13,
+            fontWeight: 600,
+            cursor: 'pointer',
+            border: activeTab === 'promotions' ? '1px solid #047857' : '1px solid #CBD5E1',
+            background: activeTab === 'promotions' ? '#047857' : '#FFFFFF',
+            color: activeTab === 'promotions' ? '#FFFFFF' : '#334155',
+          }}
+        >
+          Ozon Promotions
+        </button>
       </div>
 
       {activeTab === 'radar' ? (
         <RestockRadar accounts={accounts} />
+      ) : activeTab === 'promotions' ? (
+        <OzonPromotions accounts={accounts} />
       ) : (
         <>
       {/* Top Header & Controls Row (Clean, single horizontal line) */}
