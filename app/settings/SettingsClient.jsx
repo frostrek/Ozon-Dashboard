@@ -25,7 +25,23 @@ export default function SettingsClient() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
 
+  const [scraperKeys, setScraperKeys] = useState([]);
+  const [newKey, setNewKey] = useState('');
+  const [newKeyLabel, setNewKeyLabel] = useState('');
+  const [savingKey, setSavingKey] = useState(false);
+
+  async function loadScraperKeys() {
+    try {
+      const res = await fetch('/api/settings/scraper-keys', { cache: 'no-store' });
+      const data = await res.json();
+      if (Array.isArray(data?.keys)) setScraperKeys(data.keys);
+    } catch {
+      // ignore
+    }
+  }
+
   useEffect(() => {
+    loadScraperKeys();
     fetch('/api/orders/dispatch', { cache: 'no-store' })
       .then((r) => r.json())
       .then((data) => {
@@ -104,6 +120,45 @@ export default function SettingsClient() {
         </header>
       </div>
     );
+  }
+
+  async function addScraperKey(event) {
+    event.preventDefault();
+    if (!newKey.trim()) return;
+    setSavingKey(true);
+    setMessage('');
+    setError('');
+    try {
+      const res = await fetch('/api/settings/scraper-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key: newKey.trim(), label: newKeyLabel.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || 'Could not add ScraperAPI key.');
+      setNewKey('');
+      setNewKeyLabel('');
+      setMessage('ScraperAPI key added. New scraping runs will use it automatically.');
+      await loadScraperKeys();
+    } catch (err) {
+      setError(err.message || 'Could not add ScraperAPI key.');
+    } finally {
+      setSavingKey(false);
+    }
+  }
+
+  async function removeScraperKey(id) {
+    setMessage('');
+    setError('');
+    try {
+      const res = await fetch(`/api/settings/scraper-keys?id=${encodeURIComponent(id)}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error || 'Could not remove ScraperAPI key.');
+      setMessage('ScraperAPI key removed.');
+      await loadScraperKeys();
+    } catch (err) {
+      setError(err.message || 'Could not remove ScraperAPI key.');
+    }
   }
 
   return (
@@ -318,6 +373,90 @@ export default function SettingsClient() {
           </div>
         </section>
       )}
+
+      <section className="card" style={{ padding: 24, borderRadius: 16 }}>
+        <div style={{ marginBottom: 16 }}>
+          <h2 style={{ fontSize: 18, fontWeight: 700, margin: 0, color: '#0F172A' }}>ScraperAPI Keys</h2>
+          <p style={{ fontSize: 13, color: '#64748B', margin: '4px 0 0' }}>
+            Add your own ScraperAPI key when existing keys run out of credits. Team keys are tried first, then server .env keys.
+          </p>
+        </div>
+
+        <form onSubmit={addScraperKey} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
+          <input
+            type="text"
+            value={newKeyLabel}
+            onChange={(e) => setNewKeyLabel(e.target.value)}
+            placeholder="Label (e.g. Team Key 1)"
+            style={{ flex: '1 1 180px', padding: '8px 12px', borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 13 }}
+          />
+          <input
+            type="text"
+            value={newKey}
+            onChange={(e) => setNewKey(e.target.value)}
+            placeholder="Paste ScraperAPI key..."
+            required
+            style={{ flex: '2 1 280px', padding: '8px 12px', borderRadius: 8, border: '1px solid #CBD5E1', fontSize: 13, fontFamily: 'monospace' }}
+          />
+          <button
+            type="submit"
+            disabled={savingKey || !newKey.trim()}
+            className="btn btn-primary"
+            style={{ padding: '8px 16px', borderRadius: 8, fontSize: 13, fontWeight: 600 }}
+          >
+            {savingKey ? 'Adding...' : 'Add Key'}
+          </button>
+        </form>
+
+        {scraperKeys.length === 0 ? (
+          <p style={{ fontSize: 13, color: '#64748B', margin: 0 }}>No ScraperAPI keys configured.</p>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+            {scraperKeys.map((item) => (
+              <div
+                key={item.id}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '10px 14px',
+                  borderRadius: 10,
+                  border: '1px solid #E2E8F0',
+                  background: '#F8FAFC',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                  <span style={{ fontWeight: 600, fontSize: 13, color: '#0F172A' }}>{item.label}</span>
+                  <code style={{ fontSize: 12, color: '#475569', background: '#E2E8F0', padding: '2px 8px', borderRadius: 6 }}>
+                    {item.masked}
+                  </code>
+                  <span style={{ fontSize: 11, color: item.source === 'ui' ? '#059669' : '#64748B', fontWeight: 600 }}>
+                    {item.source === 'ui' ? 'Added in UI' : 'Server .env'}
+                  </span>
+                </div>
+                {item.source === 'ui' && (
+                  <button
+                    type="button"
+                    onClick={() => removeScraperKey(item.id)}
+                    style={{
+                      background: 'transparent',
+                      border: '1px solid #FCA5A5',
+                      color: '#DC2626',
+                      borderRadius: 6,
+                      padding: '4px 10px',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

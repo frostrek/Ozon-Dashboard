@@ -482,6 +482,21 @@ async function collectProducts(modules) {
     log("info", `Collecting ${target} new product(s). Products already in the catalog are skipped until that number is reached.`);
   }
   log("info", `Scraping "${keyword}"${brand ? ` / ${brand}` : ""} for ${pages} page(s), starting at page ${startPage}.`);
+  try {
+    const { getMongoDb } = await import("./lib/mongo.js");
+    const db = await getMongoDb();
+    const uiKeyDocs = await db.collection("scraper_api_keys").find({}).sort({ addedAt: -1 }).toArray();
+    const uiKeys = uiKeyDocs.map((d) => String(d.key || "").trim()).filter(Boolean);
+    if (uiKeys.length) {
+      const existing = [Bun.env.SCRAPER_API_KEYS, Bun.env.SCRAPER_API_KEY].filter(Boolean).join(",");
+      const merged = [...new Set([...uiKeys, ...existing.split(/[\s,;]+/).filter(Boolean)])].join(",");
+      Bun.env.SCRAPER_API_KEYS = merged;
+      process.env.SCRAPER_API_KEYS = merged;
+      log("info", `Loaded ${uiKeys.length} team ScraperAPI key(s) from dashboard settings.`);
+    }
+  } catch {
+    // Non-fatal: falls back to .env keys
+  }
   const rules = normalizeRules(job.scrapeRules);
   const scraped = await modules.scraper.runScraper(keyword, brand, rules.minRating, 6, 100, pages, startPage, {
     maxProducts: target,
