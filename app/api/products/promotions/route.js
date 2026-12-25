@@ -8,7 +8,7 @@ async function getOzonAccount(session, requestedAccountId) {
   const scope = resolveAccountScope(session, requestedAccountId || 'all');
   if (!scope.ok) return { error: scope.error, status: scope.status };
 
-  const where = { is_active: true };
+  const where = { active: true };
   if (scope.filter && scope.filter !== 'all') {
     where.id = String(scope.filter);
   }
