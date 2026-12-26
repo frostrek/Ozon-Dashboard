@@ -135,7 +135,16 @@ export default function FunnelAnalyticsPage() {
             type="button"
             disabled={page <= 1 || loading}
             onClick={() => setPage((p) => Math.max(1, p - 1))}
-            style={{ padding: '6px 12px', borderRadius: 8, border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: 12.5, cursor: 'pointer' }}
+            style={{
+              padding: '6px 12px',
+              borderRadius: 8,
+              border: '1px solid #CBD5E1',
+              background: '#FFFFFF',
+              color: page <= 1 || loading ? '#94A3B8' : '#0F172A',
+              fontSize: 12.5,
+              fontWeight: 600,
+              cursor: page <= 1 || loading ? 'not-allowed' : 'pointer',
+            }}
           >
             Previous
           </button>
@@ -143,7 +152,16 @@ export default function FunnelAnalyticsPage() {
             type="button"
             disabled={!hasMore || loading}
             onClick={() => setPage((p) => p + 1)}
-            style={{ padding: '6px 12px', borderRadius: 8, border: '1px solid #CBD5E1', background: '#FFFFFF', fontSize: 12.5, cursor: 'pointer' }}
+            style={{
+              padding: '6px 12px',
+              borderRadius: 8,
+              border: '1px solid #CBD5E1',
+              background: '#FFFFFF',
+              color: !hasMore || loading ? '#94A3B8' : '#0F172A',
+              fontSize: 12.5,
+              fontWeight: 600,
+              cursor: !hasMore || loading ? 'not-allowed' : 'pointer',
+            }}
           >
             Next
           </button>
