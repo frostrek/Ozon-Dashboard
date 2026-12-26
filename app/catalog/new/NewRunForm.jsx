@@ -179,8 +179,8 @@ export default function NewRunForm({ accounts, activeRun = null }) {
     let term = '';
     if (scrapeMode === 'keyword') {
       term = keyword.trim();
-    } else if (scrapeMode === 'url' && sourceUrl.trim()) {
-      const m = sourceUrl.match(/\/(?:bestsellers|zgbs|s)\/([a-z0-9-]+)/i);
+    } else if (scrapeMode === 'url' && amazonUrl.trim()) {
+      const m = amazonUrl.match(/\/(?:bestsellers|zgbs|s)\/([a-z0-9-]+)/i);
       if (m && m[1]) term = m[1].replace(/-/g, ' ');
     }
     if (term.length < 3) return;
@@ -197,7 +197,7 @@ export default function NewRunForm({ accounts, activeRun = null }) {
       }
     }, 700);
     return () => clearTimeout(timer);
-  }, [keyword, sourceUrl, scrapeMode, choice, selectedKey]);
+  }, [keyword, amazonUrl, scrapeMode, choice, selectedKey]);
 
   async function searchCategories(serial, text) {
     setSearching(true);
