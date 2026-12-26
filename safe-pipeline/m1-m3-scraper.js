@@ -769,7 +769,11 @@ export async function runScraper(keyword = KEYWORD, brandFilter = null, minRatin
         const res = await fetch(url, { signal: AbortSignal.timeout(45_000) });
         if (!res.ok) throw new Error(`ScraperAPI HTTP ${res.status}`);
         const html = await res.text();
+        if (/validateCaptcha|Robot Check|Enter the characters you see below/i.test(html)) {
+          console.warn(`  Page ${page}: Amazon returned a CAPTCHA/Robot Check page.`);
+        }
         results = extractAsinsFromHtml(html);
+        console.log(`  Page ${page}: extracted ${results.length} ASIN(s) from URL.`);
       } else {
         const data = await fetchJson(url, `search_p${page}`);
 
