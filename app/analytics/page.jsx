@@ -2,6 +2,35 @@
 
 import { useEffect, useState } from 'react';
 
+function getSmartSuggestion(r) {
+  if (r.views >= 500 && r.cartRate < 0.8) {
+    return {
+      label: `Low Cart % (${r.cartRate}%)`,
+      action: 'Improve main photo, clarify pack size/qty in title, or check price.',
+      color: '#B45309',
+    };
+  }
+  if (r.toCart >= 10 && r.abandonRate >= 80) {
+    return {
+      label: `High Abandon (${r.abandonRate}%)`,
+      action: 'Check Price Index (Red?) or enroll in Ozon Promotions to notify cart buyers.',
+      color: '#DC2626',
+    };
+  }
+  if (r.views < 300 && (r.cartRate >= 2 || r.orderRate >= 0.5)) {
+    return {
+      label: 'Hidden Winner',
+      action: 'Strong conversion — boost in Ozon Promotions or add Russian SEO keywords.',
+      color: '#047857',
+    };
+  }
+  return {
+    label: 'Healthy',
+    action: 'Keep in stock to protect Ozon search rank.',
+    color: '#475569',
+  };
+}
+
 export default function FunnelAnalyticsPage() {
   const [accountId, setAccountId] = useState('all');
   const [accounts, setAccounts] = useState([]);
@@ -92,23 +121,26 @@ export default function FunnelAnalyticsPage() {
               <th style={{ textAlign: 'right', padding: '10px 12px' }}>Abandon %</th>
               <th style={{ textAlign: 'right', padding: '10px 12px' }}>Conv %</th>
               <th style={{ textAlign: 'right', padding: '10px 12px' }}>Revenue</th>
+              <th style={{ textAlign: 'left', padding: '10px 12px' }}>Smart Suggestion</th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan={8} style={{ padding: 24, textAlign: 'center', color: '#64748B' }}>
+                <td colSpan={9} style={{ padding: 24, textAlign: 'center', color: '#64748B' }}>
                   Fetching Ozon funnel analytics...
                 </td>
               </tr>
             ) : rows.length === 0 ? (
               <tr>
-                <td colSpan={8} style={{ padding: 24, textAlign: 'center', color: '#64748B' }}>
+                <td colSpan={9} style={{ padding: 24, textAlign: 'center', color: '#64748B' }}>
                   No analytics data returned for this period.
                 </td>
               </tr>
             ) : (
-              rows.map((r) => (
+              rows.map((r) => {
+                const tip = getSmartSuggestion(r);
+                return (
                 <tr key={r.sku} style={{ borderTop: '1px solid #E2E8F0' }}>
                   <td style={{ padding: '10px 12px', maxWidth: 320 }}>
                     <div style={{ fontWeight: 600, color: '#0F172A' }}>{r.name}</div>
@@ -121,8 +153,13 @@ export default function FunnelAnalyticsPage() {
                   <td style={{ padding: '10px 12px', textAlign: 'right', color: '#B45309', fontWeight: 600 }}>{r.abandonRate}%</td>
                   <td style={{ padding: '10px 12px', textAlign: 'right', color: '#047857', fontWeight: 600 }}>{r.orderRate}%</td>
                   <td style={{ padding: '10px 12px', textAlign: 'right' }}>${Number(r.revenue || 0).toFixed(2)}</td>
+                  <td style={{ padding: '10px 12px', minWidth: 230 }}>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: tip.color }}>{tip.label}</div>
+                    <div style={{ fontSize: 11, color: '#475569' }}>{tip.action}</div>
+                  </td>
                 </tr>
-              ))
+                );
+              })
             )}
           </tbody>
         </table>
