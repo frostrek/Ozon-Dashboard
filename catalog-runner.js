@@ -271,6 +271,10 @@ function emptyReason() {
     return `ASIN ${job.asin || ""} is not in the local catalog. Enter a keyword so it can be scraped, or scrape it in a bulk run first.`;
   }
   if (!scraped) {
+    const extractedAllKnown = state.logs.some((entry) => /extracted\s+[1-9]\d*\s+ASIN/i.test(String(entry.message || "")));
+    if (extractedAllKnown) {
+      return "All products found on this page are already in your catalog. Open Scraped Products (/catalog/scraped) to review or push them, or try a different keyword/page.";
+    }
     return keyword
       ? `Amazon returned no products for "${keyword}". Try a broader keyword, clear the brand, or raise the page count.`
       : "Amazon returned no products. Try a broader keyword or raise the page count.";
