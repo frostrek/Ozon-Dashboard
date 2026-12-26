@@ -815,7 +815,7 @@ export async function runScraper(keyword = KEYWORD, brandFilter = null, minRatin
               }
               allSearchItems.push(item);
               matchesOnPage++;
-              if (asinKey && searchEligible(item)) freshAsins.add(asinKey);
+              if (asinKey && (sourceUrl || searchEligible(item))) freshAsins.add(asinKey);
           }
       }
 
