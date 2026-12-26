@@ -12,8 +12,17 @@ export async function GET(request) {
     const url = new URL(request.url);
     const accountId = url.searchParams.get('accountId') || 'all';
     const days = Math.min(30, Math.max(7, Number(url.searchParams.get('days')) || 14));
+    const page = Math.max(1, Number(url.searchParams.get('page')) || 1);
+    const limit = 50;
+    const offset = (page - 1) * limit;
     const scope = resolveAccountScope(session, accountId);
     if (!scope.ok) return NextResponse.json({ error: scope.error }, { status: scope.status });
+
+    const allAccounts = await prisma.account.findMany({
+      where: { active: true },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    });
 
     const where = { active: true };
     if (scope.filter && scope.filter !== 'all') where.id = String(scope.filter);
@@ -39,8 +48,8 @@ export async function GET(request) {
         metrics: ['hits_view', 'hits_tocart', 'ordered_units', 'revenue'],
         dimension: ['sku'],
         sort: [{ key: 'hits_view', order: 'DESC' }],
-        limit: 100,
-        offset: 0,
+        limit,
+        offset,
       }),
       cache: 'no-store',
     });
@@ -59,6 +68,7 @@ export async function GET(request) {
       const [views = 0, toCart = 0, orders = 0, revenue = 0] = item.metrics || [];
       const cartRate = views > 0 ? Number(((toCart / views) * 100).toFixed(1)) : 0;
       const orderRate = views > 0 ? Number(((orders / views) * 100).toFixed(1)) : 0;
+      const abandonRate = toCart > 0 ? Number((Math.max(0, (toCart - orders) / toCart) * 100).toFixed(1)) : 0;
       return {
         sku: dim.id || '',
         name: dim.name || dim.id || 'Unknown',
@@ -68,10 +78,18 @@ export async function GET(request) {
         revenue,
         cartRate,
         orderRate,
+        abandonRate,
       };
     });
 
-    return NextResponse.json({ account: { id: account.id, name: account.name }, rows, days });
+    return NextResponse.json({
+      account: { id: account.id, name: account.name },
+      accounts: allAccounts,
+      rows,
+      days,
+      page,
+      hasMore: rows.length === limit,
+    });
   } catch (err) {
     return NextResponse.json({ error: err.message || 'Could not load Ozon analytics.' }, { status: 500 });
   }
