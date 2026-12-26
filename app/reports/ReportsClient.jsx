@@ -5,6 +5,7 @@ import ListPager from '../components/ListPager';
 import { FETCH_SIZE, UI_BATCH, useBatchScroll } from '../hooks/useBatchScroll';
 import RestockRadar from './RestockRadar';
 import OzonPromotions from './OzonPromotions';
+import PriceIndexRepricer from './PriceIndexRepricer';
 
 function fmtDate(dateStr) {
   if (!dateStr) return '—';
@@ -114,12 +115,30 @@ export default function ReportsClient({ initialReports = [], total = 0, accounts
         >
           Ozon Promotions
         </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('priceIndex')}
+          style={{
+            padding: '8px 16px',
+            borderRadius: 10,
+            fontSize: 13,
+            fontWeight: 600,
+            cursor: 'pointer',
+            border: activeTab === 'priceIndex' ? '1px solid #047857' : '1px solid #CBD5E1',
+            background: activeTab === 'priceIndex' ? '#047857' : '#FFFFFF',
+            color: activeTab === 'priceIndex' ? '#FFFFFF' : '#334155',
+          }}
+        >
+          Price Index &amp; Repricer
+        </button>
       </div>
 
       {activeTab === 'radar' ? (
         <RestockRadar accounts={accounts} />
       ) : activeTab === 'promotions' ? (
         <OzonPromotions accounts={accounts} />
+      ) : activeTab === 'priceIndex' ? (
+        <PriceIndexRepricer accounts={accounts} />
       ) : (
         <>
       {/* Top Header & Controls Row (Clean, single horizontal line) */}
