@@ -175,12 +175,12 @@ export default function NewRunForm({ accounts, activeRun = null }) {
   }, [query, choice]);
 
   useEffect(() => {
-    if (choice !== 'search' || selectedKey) return;
+    if (choice !== 'search' || category) return;
     let term = '';
     if (scrapeMode === 'keyword') {
       term = keyword.trim();
-    } else if (scrapeMode === 'url' && amazonUrl.trim()) {
-      const m = amazonUrl.match(/\/(?:bestsellers|zgbs|s)\/([a-z0-9-]+)/i);
+    } else if (scrapeMode === 'url' && keyword.trim()) {
+      const m = keyword.match(/\/(?:bestsellers|zgbs|s)\/([a-z0-9-]+)/i);
       if (m && m[1]) term = m[1].replace(/-/g, ' ');
     }
     if (term.length < 3) return;
@@ -188,16 +188,16 @@ export default function NewRunForm({ accounts, activeRun = null }) {
       try {
         const res = await fetch(`/api/catalog/categories?q=${encodeURIComponent(term)}`, { cache: 'no-store' });
         const data = await res.json().catch(() => ({}));
-        if (Array.isArray(data?.results) && data.results.length > 0 && !selectedKey) {
+        if (Array.isArray(data?.results) && data.results.length > 0 && !category) {
           setResults(data.results);
-          setSelectedKey(data.results[0].key);
+          setCategory(data.results[0]);
         }
       } catch {
         // non-fatal
       }
     }, 700);
     return () => clearTimeout(timer);
-  }, [keyword, amazonUrl, scrapeMode, choice, selectedKey]);
+  }, [keyword, scrapeMode, choice, category]);
 
   async function searchCategories(serial, text) {
     setSearching(true);
