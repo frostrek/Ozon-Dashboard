@@ -804,7 +804,7 @@ export async function runScraper(keyword = KEYWORD, brandFilter = null, minRatin
           const itemBrand = item.brand || "";
           const itemTitle = item.name || "";
           const isBrandMatch = !cleanBrand || `${itemBrand} ${itemTitle}`.toLowerCase().includes(cleanBrand);
-          const isTypeMatch = matchesType(itemTitle, trimmedKeyword || searchQuery);
+          const isTypeMatch = sourceUrl ? true : matchesType(itemTitle, trimmedKeyword || searchQuery);
 
           if (isBrandMatch && isTypeMatch) {
               const asinKey = String(item.asin || "").trim().toUpperCase();
