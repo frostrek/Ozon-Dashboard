@@ -113,15 +113,15 @@ export default function FunnelAnalyticsPage() {
         <table className="data-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
           <thead>
             <tr>
-              <th style={{ textAlign: 'left', padding: '10px 12px' }}>Product</th>
-              <th style={{ textAlign: 'right', padding: '10px 12px' }}>Views</th>
-              <th style={{ textAlign: 'right', padding: '10px 12px' }}>To Cart</th>
-              <th style={{ textAlign: 'right', padding: '10px 12px' }}>Cart %</th>
-              <th style={{ textAlign: 'right', padding: '10px 12px' }}>Orders</th>
-              <th style={{ textAlign: 'right', padding: '10px 12px' }}>Abandon %</th>
-              <th style={{ textAlign: 'right', padding: '10px 12px' }}>Conv %</th>
-              <th style={{ textAlign: 'right', padding: '10px 12px' }}>Revenue</th>
-              <th style={{ textAlign: 'left', padding: '10px 12px' }}>Smart Suggestion</th>
+              <th style={{ textAlign: 'left', padding: '10px 12px', whiteSpace: 'nowrap' }}>Product</th>
+              <th style={{ textAlign: 'right', padding: '10px 12px', whiteSpace: 'nowrap' }}>Views</th>
+              <th style={{ textAlign: 'right', padding: '10px 12px', whiteSpace: 'nowrap' }}>To Cart</th>
+              <th style={{ textAlign: 'right', padding: '10px 12px', whiteSpace: 'nowrap' }}>Cart %</th>
+              <th style={{ textAlign: 'right', padding: '10px 12px', whiteSpace: 'nowrap' }}>Orders</th>
+              <th style={{ textAlign: 'right', padding: '10px 12px', whiteSpace: 'nowrap' }}>Abandon %</th>
+              <th style={{ textAlign: 'right', padding: '10px 12px', whiteSpace: 'nowrap' }}>Conv %</th>
+              <th style={{ textAlign: 'right', padding: '10px 12px', whiteSpace: 'nowrap' }}>Revenue</th>
+              <th style={{ textAlign: 'left', padding: '10px 12px', whiteSpace: 'nowrap' }}>Smart Suggestion</th>
             </tr>
           </thead>
           <tbody>
@@ -142,9 +142,21 @@ export default function FunnelAnalyticsPage() {
                 const tip = getSmartSuggestion(r);
                 return (
                 <tr key={r.sku} style={{ borderTop: '1px solid #E2E8F0' }}>
-                  <td style={{ padding: '10px 12px', maxWidth: 320 }}>
-                    <div style={{ fontWeight: 600, color: '#0F172A' }}>{r.name}</div>
-                    <div style={{ fontSize: 11, color: '#64748B' }}>SKU: {r.sku}</div>
+                  <td style={{ padding: '10px 12px', maxWidth: 280 }}>
+                    <div
+                      title={r.name}
+                      style={{
+                        fontWeight: 600,
+                        color: '#0F172A',
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      {r.name}
+                    </div>
+                    <div style={{ fontSize: 11, color: '#64748B', marginTop: 2 }}>SKU: {r.sku}</div>
                   </td>
                   <td style={{ padding: '10px 12px', textAlign: 'right' }}>{r.views.toLocaleString()}</td>
                   <td style={{ padding: '10px 12px', textAlign: 'right' }}>{r.toCart.toLocaleString()}</td>
