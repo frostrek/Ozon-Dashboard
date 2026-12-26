@@ -174,6 +174,31 @@ export default function NewRunForm({ accounts, activeRun = null }) {
     return () => window.clearTimeout(timer);
   }, [query, choice]);
 
+  useEffect(() => {
+    if (choice !== 'search' || selectedKey) return;
+    let term = '';
+    if (scrapeMode === 'keyword') {
+      term = keyword.trim();
+    } else if (scrapeMode === 'url' && sourceUrl.trim()) {
+      const m = sourceUrl.match(/\/(?:bestsellers|zgbs|s)\/([a-z0-9-]+)/i);
+      if (m && m[1]) term = m[1].replace(/-/g, ' ');
+    }
+    if (term.length < 3) return;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/catalog/categories?q=${encodeURIComponent(term)}`, { cache: 'no-store' });
+        const data = await res.json().catch(() => ({}));
+        if (Array.isArray(data?.results) && data.results.length > 0 && !selectedKey) {
+          setResults(data.results);
+          setSelectedKey(data.results[0].key);
+        }
+      } catch {
+        // non-fatal
+      }
+    }, 700);
+    return () => clearTimeout(timer);
+  }, [keyword, sourceUrl, scrapeMode, choice, selectedKey]);
+
   async function searchCategories(serial, text) {
     setSearching(true);
     setSearchNote('');

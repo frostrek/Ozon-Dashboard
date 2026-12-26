@@ -5,8 +5,73 @@ import { listCatalogRuns } from '../../../lib/catalog/listRuns';
 import { startCatalogJob } from '../../../lib/catalog/spawnCatalogJob';
 import { requireApiSession, canAccessAccount } from '../../../lib/rbac';
 import { recordAuditLog } from '../../../lib/audit/recordAuditLog';
+import { getMongoDb } from '../../../lib/mongo';
 
 export const dynamic = 'force-dynamic';
+
+async function checkKeyCredits(key) {
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3500);
+    const res = await fetch(`https://api.scraperapi.com/account?api_key=${encodeURIComponent(key)}`, {
+      signal: controller.signal,
+      cache: 'no-store',
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const data = await res.json();
+    const limit = Number(data?.requestLimit ?? 0);
+    const used = Number(data?.requestCount ?? 0);
+    return Math.max(0, limit - used);
+  } catch {
+    return null;
+  }
+}
+
+async function ensureScraperCreditsAvailable() {
+  try {
+    const db = await getMongoDb();
+    const [uiDocs, activeSetting] = await Promise.all([
+      db.collection('scraper_api_keys').find({}).sort({ addedAt: -1 }).toArray(),
+      db.collection('scraper_api_settings').findOne({ _id: 'active' }),
+    ]);
+    const rawEnv = [process.env.SCRAPER_API_KEYS, process.env.SCRAPER_API_KEY].filter(Boolean).join(',');
+    const envKeys = [...new Set(rawEnv.split(/[\s,;]+/).map((k) => k.trim()).filter(Boolean))];
+    const candidates = [
+      ...uiDocs.map((d) => ({ id: String(d._id), key: String(d.key || '').trim() })),
+      ...envKeys.map((k, idx) => ({ id: `env-${idx}`, key: k })),
+    ].filter((c) => c.key);
+
+    if (!candidates.length) {
+      return { ok: false, error: 'No ScraperAPI keys configured. Add a key in Settings → ScraperAPI Keys.' };
+    }
+
+    const selectedId = String(activeSetting?.selectedKeyId || 'auto');
+    const primary = selectedId !== 'auto' ? candidates.find((c) => c.id === selectedId) || candidates[0] : candidates[0];
+    const primaryCredits = await checkKeyCredits(primary.key);
+    if (primaryCredits === null || primaryCredits > 0) return { ok: true };
+
+    for (const cand of candidates) {
+      if (cand.key === primary.key) continue;
+      const rem = await checkKeyCredits(cand.key);
+      if (rem !== null && rem > 0) {
+        await db.collection('scraper_api_settings').updateOne(
+          { _id: 'active' },
+          { $set: { selectedKeyId: cand.id, updatedAt: new Date().toISOString() } },
+          { upsert: true }
+        );
+        return { ok: true };
+      }
+    }
+
+    return {
+      ok: false,
+      error: 'All ScraperAPI keys have 0 credits left. Add a new key in Settings → ScraperAPI Keys before starting a run.',
+    };
+  } catch {
+    return { ok: true };
+  }
+}
 
 export async function GET() {
   const { session, response } = await requireApiSession('scraping');
@@ -35,6 +100,12 @@ export async function POST(request) {
   const body = await request.json().catch(() => ({}));
   if (!body.accountId) {
     return NextResponse.json({ error: 'Choose a seller account.' }, { status: 400 });
+  }
+  if (body.scrape !== false) {
+    const creditCheck = await ensureScraperCreditsAvailable();
+    if (!creditCheck.ok) {
+      return NextResponse.json({ error: creditCheck.error }, { status: 400 });
+    }
   }
   let account = null;
   let allAccounts = false;
