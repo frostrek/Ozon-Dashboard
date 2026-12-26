@@ -166,8 +166,9 @@ export default function CatalogBoard({ runs }) {
   const [dialog, setDialog] = useState(null);
 
   function stopRun(run) {
+    const label = String(run.title || '').length > 52 ? `${String(run.title).slice(0, 52)}…` : run.title;
     setDialog({
-      title: `Stop “${run.title}”?`,
+      title: `Stop “${label}”?`,
       message: 'Products already scraped will stay on this run.',
       confirmLabel: 'Stop Run',
       tone: 'danger',
