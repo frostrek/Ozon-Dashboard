@@ -166,6 +166,7 @@ function buildRawScraperUrl(targetUrl) {
   scraperUrl.searchParams.set("api_key", activeKey() || Bun.env.SCRAPER_API_KEY || "");
   scraperUrl.searchParams.set("url", targetUrl);
   scraperUrl.searchParams.set("country_code", "in");
+  scraperUrl.searchParams.set("render", "true");
   scraperUrl.searchParams.set("keep_headers", "true");
   scraperUrl.searchParams.set("session_number", currentSessionId);
   return scraperUrl.toString();
@@ -176,9 +177,11 @@ function extractAsinsFromHtml(html) {
   const text = String(html || "");
   const dpRegex = /\/dp\/([A-Z0-9]{10})(?:[/?#"'&]|$)/g;
   const dataAsinRegex = /data-asin=["']([A-Z0-9]{10})["']/g;
+  const jsonAsinRegex = /"asin"\s*:\s*"([A-Z0-9]{10})"/g;
   let m;
   while ((m = dataAsinRegex.exec(text)) !== null) found.add(m[1].toUpperCase());
   while ((m = dpRegex.exec(text)) !== null) found.add(m[1].toUpperCase());
+  while ((m = jsonAsinRegex.exec(text)) !== null) found.add(m[1].toUpperCase());
   return [...found].map((asin) => ({ asin, name: "", brand: "", price: null }));
 }
 
@@ -208,6 +211,7 @@ function buildRawScraperUrl(targetUrl) {
   scraperUrl.searchParams.set("api_key", activeKey() || Bun.env.SCRAPER_API_KEY || "");
   scraperUrl.searchParams.set("url", targetUrl);
   scraperUrl.searchParams.set("country_code", "in");
+  scraperUrl.searchParams.set("render", "true");
   scraperUrl.searchParams.set("keep_headers", "true");
   scraperUrl.searchParams.set("session_number", currentSessionId);
   return scraperUrl.toString();
@@ -218,9 +222,11 @@ function extractAsinsFromHtml(html) {
   const text = String(html || "");
   const dpRegex = /\/dp\/([A-Z0-9]{10})(?:[/?#"'&]|$)/g;
   const dataAsinRegex = /data-asin=["']([A-Z0-9]{10})["']/g;
+  const jsonAsinRegex = /"asin"\s*:\s*"([A-Z0-9]{10})"/g;
   let m;
   while ((m = dataAsinRegex.exec(text)) !== null) found.add(m[1].toUpperCase());
   while ((m = dpRegex.exec(text)) !== null) found.add(m[1].toUpperCase());
+  while ((m = jsonAsinRegex.exec(text)) !== null) found.add(m[1].toUpperCase());
   return [...found].map((asin) => ({ asin, name: "", brand: "", price: null }));
 }
 
