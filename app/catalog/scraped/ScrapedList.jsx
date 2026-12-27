@@ -480,7 +480,7 @@ export default function ScrapedList({
 
       {editingProduct && (
         <div className="confirm-backdrop" onClick={() => { if (!savingEdit) setEditingProduct(null); }}>
-          <div className="confirm-card" style={{ maxWidth: 540, textAlign: 'left', padding: '22px 24px' }} onClick={(e) => e.stopPropagation()}>
+          <div className="confirm-card" style={{ width: '100%', maxWidth: 580, boxSizing: 'border-box', textAlign: 'left', padding: '22px 24px', overflow: 'hidden' }} onClick={(e) => e.stopPropagation()}>
             <h2 style={{ margin: '0 0 4px', fontSize: 17, color: '#0F2E2B' }}>Edit Scraped Product</h2>
             <p style={{ margin: '0 0 14px', fontSize: 12, color: '#5A7572' }}>
               ASIN: <strong>{editingProduct.asin}</strong> · Saved edits are locked so re-runs won&apos;t overwrite them.
@@ -492,7 +492,7 @@ export default function ScrapedList({
                   required
                   value={editingProduct.name}
                   onChange={(e) => setEditingProduct({ ...editingProduct, name: e.target.value })}
-                  style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #CBD5E1' }}
+                  style={{ width: '100%', boxSizing: 'border-box', minWidth: 0, padding: '8px 10px', borderRadius: 8, border: '1px solid #CBD5E1' }}
                 />
               </label>
               <label style={{ display: 'grid', gap: 4, fontSize: 12.5, fontWeight: 600 }}>
@@ -500,19 +500,19 @@ export default function ScrapedList({
                 <input
                   value={editingProduct.russian_title}
                   onChange={(e) => setEditingProduct({ ...editingProduct, russian_title: e.target.value })}
-                  style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #CBD5E1' }}
+                  style={{ width: '100%', boxSizing: 'border-box', minWidth: 0, padding: '8px 10px', borderRadius: 8, border: '1px solid #CBD5E1' }}
                 />
               </label>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
-                <label style={{ display: 'grid', gap: 4, fontSize: 12.5, fontWeight: 600 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 10 }}>
+                <label style={{ display: 'grid', gap: 4, fontSize: 12.5, fontWeight: 600, minWidth: 0 }}>
                   Brand
                   <input
                     value={editingProduct.brand}
                     onChange={(e) => setEditingProduct({ ...editingProduct, brand: e.target.value })}
-                    style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #CBD5E1' }}
+                    style={{ width: '100%', boxSizing: 'border-box', minWidth: 0, padding: '8px 10px', borderRadius: 8, border: '1px solid #CBD5E1' }}
                   />
                 </label>
-                <label style={{ display: 'grid', gap: 4, fontSize: 12.5, fontWeight: 600 }}>
+                <label style={{ display: 'grid', gap: 4, fontSize: 12.5, fontWeight: 600, minWidth: 0 }}>
                   Price (INR)
                   <input
                     type="number"
@@ -520,17 +520,17 @@ export default function ScrapedList({
                     min="0"
                     value={editingProduct.price_inr}
                     onChange={(e) => setEditingProduct({ ...editingProduct, price_inr: e.target.value })}
-                    style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #CBD5E1' }}
+                    style={{ width: '100%', boxSizing: 'border-box', minWidth: 0, padding: '8px 10px', borderRadius: 8, border: '1px solid #CBD5E1' }}
                   />
                 </label>
-                <label style={{ display: 'grid', gap: 4, fontSize: 12.5, fontWeight: 600 }}>
+                <label style={{ display: 'grid', gap: 4, fontSize: 12.5, fontWeight: 600, minWidth: 0 }}>
                   Weight (g)
                   <input
                     type="number"
                     min="0"
                     value={editingProduct.weight_grams}
                     onChange={(e) => setEditingProduct({ ...editingProduct, weight_grams: e.target.value })}
-                    style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #CBD5E1' }}
+                    style={{ width: '100%', boxSizing: 'border-box', minWidth: 0, padding: '8px 10px', borderRadius: 8, border: '1px solid #CBD5E1' }}
                   />
                 </label>
               </div>
@@ -540,7 +540,7 @@ export default function ScrapedList({
                   rows={3}
                   value={editingProduct.description}
                   onChange={(e) => setEditingProduct({ ...editingProduct, description: e.target.value })}
-                  style={{ padding: '8px 10px', borderRadius: 8, border: '1px solid #CBD5E1', resize: 'vertical' }}
+                  style={{ width: '100%', boxSizing: 'border-box', minWidth: 0, padding: '8px 10px', borderRadius: 8, border: '1px solid #CBD5E1', resize: 'vertical' }}
                 />
               </label>
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: '#0F2E2B', cursor: 'pointer', marginTop: 2 }}>
