@@ -550,6 +550,42 @@ export default function RunLive({ initial, accounts = [] }) {
             <button type="button" onClick={selectEveryEligible}>Select all eligible ({readyCount})</button>
             <button type="button" onClick={() => setSelected([])}>Clear</button>
             <button type="button" onClick={() => copyText(eligibleSelected.join('\n'), 'selected')} disabled={!eligibleSelected.length}>{copied === 'selected' ? 'Copied' : 'Copy ASINs'}</button>
+            <button
+              type="button"
+              disabled={actionsLocked || !eligibleSelected.length}
+              onClick={async () => {
+                await Promise.all(
+                  eligibleSelected.map((asin) =>
+                    fetch('/api/catalog/scraped', {
+                      method: 'PATCH',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ asin, upload_as_variant: false }),
+                    })
+                  )
+                );
+                setToast({ tone: 'info', message: `Marked ${eligibleSelected.length} product(s) as Single Standalone.` });
+              }}
+            >
+              Set Standalone
+            </button>
+            <button
+              type="button"
+              disabled={actionsLocked || !eligibleSelected.length}
+              onClick={async () => {
+                await Promise.all(
+                  eligibleSelected.map((asin) =>
+                    fetch('/api/catalog/scraped', {
+                      method: 'PATCH',
+                      headers: { 'Content-Type': 'application/json' },
+                      body: JSON.stringify({ asin, upload_as_variant: true }),
+                    })
+                  )
+                );
+                setToast({ tone: 'info', message: `Marked ${eligibleSelected.length} product(s) as Variant.` });
+              }}
+            >
+              Set Variant
+            </button>
             {canPush ? (
               <button type="button" className="dash-primary" disabled={actionsLocked || !eligibleSelected.length} onClick={() => setConfirmOpen(true)}>
                 {eligibleSelected.length ? `Push selected (${eligibleSelected.length})` : 'Push to Ozon'}
@@ -597,7 +633,32 @@ export default function RunLive({ initial, accounts = [] }) {
                     <td>{item.asin}</td>
                         <td>{item.brand || '—'}</td>
                         <td>{Number(item.weightGrams) > 0 ? `${item.weightGrams} g` : '—'}</td>
-                        <td>{moneyInr(item.priceInr)}</td>
+                        <td>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            defaultValue={item.priceInr ?? ''}
+                            aria-label={`Price INR for ${item.asin}`}
+                            onBlur={async (e) => {
+                              const nextVal = Number(e.target.value);
+                              if (!Number.isFinite(nextVal) || nextVal <= 0 || nextVal === Number(item.priceInr)) return;
+                              const res = await fetch('/api/catalog/scraped', {
+                                method: 'PATCH',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ asin: item.asin, price_inr: nextVal }),
+                              });
+                              if (res.ok) {
+                                item.priceInr = nextVal;
+                                setToast({ tone: 'info', message: `Updated ${item.asin} price to ₹${nextVal}.` });
+                              }
+                            }}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') e.currentTarget.blur();
+                            }}
+                            style={{ width: 82, padding: '4px 6px', borderRadius: 6, border: '1px solid #CBD5E1', fontSize: 12.5 }}
+                          />
+                        </td>
                         <td>{moneyUsd(item.priceUsd)}</td>
                         <td>
                           <span className={`pill pill-${item.uiStatus}`}>{STATUS_LABEL[item.uiStatus]}</span>
