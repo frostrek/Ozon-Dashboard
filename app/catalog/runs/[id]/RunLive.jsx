@@ -553,6 +553,8 @@ export default function RunLive({ initial, accounts = [] }) {
             <button
               type="button"
               disabled={actionsLocked || !eligibleSelected.length}
+              title={!eligibleSelected.length ? 'Select at least 1 product first' : 'Mark selected as Single Standalone'}
+              style={{ cursor: actionsLocked || !eligibleSelected.length ? 'not-allowed' : 'pointer' }}
               onClick={async () => {
                 await Promise.all(
                   eligibleSelected.map((asin) =>
@@ -571,6 +573,8 @@ export default function RunLive({ initial, accounts = [] }) {
             <button
               type="button"
               disabled={actionsLocked || !eligibleSelected.length}
+              title={!eligibleSelected.length ? 'Select at least 1 product first' : 'Mark selected as Single Standalone'}
+              style={{ cursor: actionsLocked || !eligibleSelected.length ? 'not-allowed' : 'pointer' }}
               onClick={async () => {
                 await Promise.all(
                   eligibleSelected.map((asin) =>
