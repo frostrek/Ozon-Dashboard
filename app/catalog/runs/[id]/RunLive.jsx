@@ -633,24 +633,25 @@ export default function RunLive({ initial, accounts = [] }) {
                     <td>{item.asin}</td>
                         <td>{item.brand || '—'}</td>
                         <td>{Number(item.weightGrams) > 0 ? `${item.weightGrams} g` : '—'}</td>
+                        <td>{moneyInr(item.priceInr)}</td>
                         <td>
                           <input
                             type="number"
                             step="0.01"
                             min="0"
-                            defaultValue={item.priceInr ?? ''}
-                            aria-label={`Price INR for ${item.asin}`}
+                            defaultValue={item.priceUsd ?? ''}
+                            aria-label={`Price USD for ${item.asin}`}
                             onBlur={async (e) => {
                               const nextVal = Number(e.target.value);
-                              if (!Number.isFinite(nextVal) || nextVal <= 0 || nextVal === Number(item.priceInr)) return;
+                              if (!Number.isFinite(nextVal) || nextVal <= 0 || nextVal === Number(item.priceUsd)) return;
                               const res = await fetch('/api/catalog/scraped', {
                                 method: 'PATCH',
                                 headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ asin: item.asin, price_inr: nextVal }),
+                                body: JSON.stringify({ asin: item.asin, price_usd: nextVal }),
                               });
                               if (res.ok) {
-                                item.priceInr = nextVal;
-                                setToast({ tone: 'info', message: `Updated ${item.asin} price to ₹${nextVal}.` });
+                                item.priceUsd = nextVal;
+                                setToast({ tone: 'info', message: `Updated ${item.asin} price to $${nextVal.toFixed(2)}.` });
                               }
                             }}
                             onKeyDown={(e) => {
@@ -659,7 +660,6 @@ export default function RunLive({ initial, accounts = [] }) {
                             style={{ width: 82, padding: '4px 6px', borderRadius: 6, border: '1px solid #CBD5E1', fontSize: 12.5 }}
                           />
                         </td>
-                        <td>{moneyUsd(item.priceUsd)}</td>
                         <td>
                           <span className={`pill pill-${item.uiStatus}`}>{STATUS_LABEL[item.uiStatus]}</span>
                           {detail?.reason ? (
