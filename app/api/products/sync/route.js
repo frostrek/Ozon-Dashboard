@@ -1,7 +1,6 @@
 import { exec, execSync } from 'child_process';
 import fs from 'node:fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import { NextResponse } from 'next/server';
 import { prisma } from '../../../../lib/prisma';
 import { ozonPauseReason } from '../../../../ozon-http.js';
@@ -9,7 +8,7 @@ import { bumpProductsCache } from '../../../../lib/products/listProducts';
 import { requireApiSession, canAccessAccount } from '../../../../lib/rbac';
 import { recordAuditLog } from '../../../../lib/audit/recordAuditLog';
 
-const PROJECT_ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
+const PROJECT_ROOT = process.cwd();
 const STATUS_FILE = path.join(PROJECT_ROOT, 'runs', 'product-sync-status.json');
 
 export const dynamic = 'force-dynamic';
