@@ -448,7 +448,7 @@ const PRODUCT_TYPE_MAP = {
   "seeds": "Семена", "seed": "Семена", "nuts": "Орехи", "nut": "Орехи", "dry fruits": "Сухофрукты"
 };
 
-function buildTemplateFallback(product) {
+async function buildTemplateFallback(product) {
   const name = (product.name || "").toLowerCase();
   const brand = cleanBrand(product.brand);
 
@@ -512,7 +512,7 @@ function cyrillicRatio(text) {
 function forceRussianTitle(product, current) {
   let title = String(current || "").replace(/\s+/g, " ").trim();
   if (title && cyrillicRatio(title) >= 0.5) return title.slice(0, 200);
-  const fallback = buildTemplateFallback(product).title;
+  const fallback = (await buildTemplateFallback(product)).title;
   title = fallback;
   if (cyrillicRatio(title) < 0.5) {
     title = `${title}, подходит для регулярного использования`.replace(/\s+/g, " ").trim();
@@ -626,7 +626,7 @@ SIZE: ${product.net_quantity || product.weight_grams + 'g' || 'N/A'}`;
   // ─── TEMPLATE FALLBACK: if AI returned nothing or junk, build from data ───
   if (!aiContent || aiContent.length < 10) {
     console.warn(`  ⚠️ [m6] AI returned empty content for ${product.asin}. Using template fallback.`);
-    const fb = buildTemplateFallback(product);
+    const fb = await buildTemplateFallback(product);
     cache.set(cacheKey, fb.title);
     return fb.title;
   }
@@ -690,7 +690,7 @@ SIZE: ${product.net_quantity || product.weight_grams + 'g' || 'N/A'}`;
   const hasGarbage = /^[\d\s,.\-]+$/.test(title) || title.length < 10;
   if (!hasCyrillic || hasGarbage) {
     console.warn(`  ⚠️ [m6] Title still corrupted after all cleanup for ${product.asin}. Using template fallback.`);
-    const fb = buildTemplateFallback(product);
+    const fb = await buildTemplateFallback(product);
     cache.set(cacheKey, fb.title);
     return fb.title;
   }
@@ -775,7 +775,7 @@ KEY FEATURES: ${(product.feature_bullets || []).slice(0, 3).join('; ')}`;
   let text = await callAI(systemPrompt, userPrompt);
 
   if (!text || text.trim().length < 10) {
-    const fb = buildTemplateFallback(product);
+    const fb = await buildTemplateFallback(product);
     text = fb.annotation;
   }
 
@@ -826,7 +826,7 @@ STRICT RULES:
 
   if (!text || text.trim().length < 20) {
     console.warn(`  ⚠️ [m6] AI returned empty description for ${product.asin}. Using template fallback.`);
-    const fb = buildTemplateFallback(product);
+    const fb = await buildTemplateFallback(product);
     text = fb.annotation;
   }
 
