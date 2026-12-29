@@ -65,6 +65,7 @@ export default function NewRunForm({ accounts, activeRun = null }) {
   const [accountId, setAccountId] = useState(accounts[0]?.id || 'all');
   const [keyword, setKeyword] = useState('');
   const [scrapeMode, setScrapeMode] = useState('keyword');
+  const [uploadAsVariant, setUploadAsVariant] = useState(true);
   const [brand, setBrand] = useState('');
   const [choice, setChoice] = useState('search');
   const [category, setCategory] = useState(null);
@@ -726,6 +727,15 @@ export default function NewRunForm({ accounts, activeRun = null }) {
                 />
               </label>
             </div>
+
+            <label className="catalog-checkbox" style={{ marginTop: 12, display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={uploadAsVariant}
+                onChange={(event) => setUploadAsVariant(event.target.checked)}
+              />
+              <span>Group as Variants on Ozon (uncheck for Single Standalone products)</span>
+            </label>
 
             {progressFound && progressNote ? (
               <p className="catalog-progress-hint">
