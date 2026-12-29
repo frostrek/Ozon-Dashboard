@@ -708,6 +708,21 @@ export async function pushProductToOzon(p, inrUsdRate, options) {
   // CRITICAL: modelGroupName MUST be identical for all pack variants.
   // Always use parent_asin (the base ASIN without -P2/-P3 suffix) so
   // Pack of 1/2/3/4 all share the same model group and get grouped by Ozon.
+  try {
+    const { getMongoDb } = await import("../lib/mongo.js");
+    const db = await getMongoDb();
+    const latest = await db.collection("catalog_products").findOne(
+      { asin: String(p.asin || "").trim().toUpperCase() },
+      { projection: { upload_as_variant: 1, price_usd: 1 } }
+    );
+    if (latest) {
+      if (typeof latest.upload_as_variant === "boolean") p.upload_as_variant = latest.upload_as_variant;
+      if (Number(latest.price_usd) > 0) p.price_usd = Number(latest.price_usd);
+    }
+  } catch {
+    // non-fatal
+  }
+
   const baseAsin = p.upload_as_variant === false
     ? p.asin
     : (p.parent_asin || p.asin.replace(/-P\d+$/, ''));
