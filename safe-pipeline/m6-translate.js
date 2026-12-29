@@ -509,7 +509,7 @@ function cyrillicRatio(text) {
   return cyrillic.length / letters.length;
 }
 
-function forceRussianTitle(product, current) {
+async function forceRussianTitle(product, current) {
   let title = String(current || "").replace(/\s+/g, " ").trim();
   if (title && cyrillicRatio(title) >= 0.5) return title.slice(0, 200);
   const fallback = (await buildTemplateFallback(product)).title;
@@ -1089,7 +1089,7 @@ export async function translateProduct(product, typeLabel = "") {
   // ─── Shade/Variant suffix for cosmetic children ──────────────────────────────
   // When variant_value is set (e.g. "Ivory", "120 Classic Ivory"), append it to
   // the title so each child listing has a unique, descriptive name on Ozon.
-  let finalTitle = forceRussianTitle(product, title_ru);
+  let finalTitle = await forceRussianTitle(product, title_ru);
   if (product.variant_value && product.variant_type) {
     const shadeLabel = String(product.variant_value).trim().slice(0, 40);
     // Only append if not already in the title (case-insensitive check)
