@@ -464,7 +464,7 @@ function buildTemplateFallback(product) {
     }
   }
   if (!productType) {
-    productType = "Косметическое средство";
+    productType = String(product.name || "").split(/[|,\-–]/)[0].trim().slice(0, 60) || "Товар";
   }
 
   // Get size. Keep the brand in Latin and the rest in Russian so the title stays mostly Cyrillic.

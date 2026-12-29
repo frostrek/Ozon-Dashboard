@@ -332,6 +332,7 @@ export default function NewRunForm({ accounts, activeRun = null }) {
           startPage: Number(startPage) || 1,
           pages: pageCount,
           oldPriceMultiplier: Number(oldPriceMultiplier),
+          uploadAsVariant,
           productLimit: skipProductLimit ? 0 : Number(productCount),
           weightBands,
           scrapeRules,
