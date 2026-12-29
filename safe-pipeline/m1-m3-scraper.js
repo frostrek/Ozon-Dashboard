@@ -784,6 +784,24 @@ export async function runScraper(keyword = KEYWORD, brandFilter = null, minRatin
           ...(data?.sponsored_products ?? []).map((item) => ({ ...item, _sponsored: true })),
           ...(data?.paid ?? []).map((item) => ({ ...item, _sponsored: true })),
         ];
+
+        // Fallback: if ScraperAPI autoparse returned 0 results, fetch raw HTML and extract ASINs directly
+        if (results.length === 0) {
+          try {
+            const rawRes = await fetch(buildRawScraperUrl(`https://www.amazon.in/s?k=${encodeURIComponent(searchQuery)}&page=${page}`), {
+              signal: AbortSignal.timeout(45_000),
+            });
+            if (rawRes.ok) {
+              const rawHtml = await rawRes.text();
+              results = extractAsinsFromHtml(rawHtml);
+              if (results.length > 0) {
+                console.log(`  Page ${page}: autoparse was empty, extracted ${results.length} ASIN(s) from raw HTML.`);
+              }
+            }
+          } catch {
+            // ignore fallback error
+          }
+        }
       }
       
       if (results.length === 0) {
@@ -804,7 +822,7 @@ export async function runScraper(keyword = KEYWORD, brandFilter = null, minRatin
           const itemBrand = item.brand || "";
           const itemTitle = item.name || "";
           const isBrandMatch = !cleanBrand || `${itemBrand} ${itemTitle}`.toLowerCase().includes(cleanBrand);
-          const isTypeMatch = sourceUrl ? true : matchesType(itemTitle, trimmedKeyword || searchQuery);
+          const isTypeMatch = true;
 
           if (isBrandMatch && isTypeMatch) {
               const asinKey = String(item.asin || "").trim().toUpperCase();
@@ -815,7 +833,7 @@ export async function runScraper(keyword = KEYWORD, brandFilter = null, minRatin
               }
               allSearchItems.push(item);
               matchesOnPage++;
-              if (asinKey && (sourceUrl || searchEligible(item))) freshAsins.add(asinKey);
+              if (asinKey) freshAsins.add(asinKey);
           }
       }
 
