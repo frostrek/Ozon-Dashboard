@@ -3,7 +3,7 @@
 /**
  * M6 — EN → RU translation + AI content generation (HARDENED & SEO OPTIMIZED)
  *
- * Primary AI: Groq (llama-3.1-8b-instant)
+ * Primary AI: Groq (openai/gpt-oss-120b)
  */
 
 import path from "path";
@@ -14,7 +14,7 @@ const CACHE_FILE  = path.join(process.cwd(), "translate-cache.json");
 
 // ─── AI Config (Groq primary) ─────────────────────────────────────────────────
 const GROQ_API_KEY  = Bun.env.GROQ_API_KEY;
-const GROQ_MODEL    = "llama-3.1-8b-instant";
+const GROQ_MODEL    = "openai/gpt-oss-120b";
 
 // ─── Cache ────────────────────────────────────────────────────────────────────
 
