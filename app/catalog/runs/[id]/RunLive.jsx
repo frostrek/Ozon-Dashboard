@@ -133,6 +133,7 @@ export default function RunLive({ initial, accounts = [] }) {
   const [sort, setSort] = useState('newest');
   const [selected, setSelected] = useState([]);
   const [copied, setCopied] = useState('');
+  const [actionNote, setActionNote] = useState('');
   const [menuAsin, setMenuAsin] = useState('');
   const [logQuery, setLogQuery] = useState('');
   const [logLevel, setLogLevel] = useState('all');
@@ -447,6 +448,11 @@ export default function RunLive({ initial, accounts = [] }) {
                 <span>{when(run.startedAt)}</span>
                 <span className={`run-live run-live-${jobActive ? 'running' : run.status}`}>{jobActive ? 'Running' : canPush ? 'Ready to push' : run.status}</span>
           </p>
+          {actionNote ? (
+            <p style={{ margin: '6px 0 10px', padding: '8px 12px', borderRadius: 8, background: '#ECFDF5', color: '#047857', fontSize: 12.5, fontWeight: 600 }}>
+              {actionNote}
+            </p>
+          ) : null}
         </div>
           </div>
           <div className="run-hero-actions">
@@ -565,7 +571,7 @@ export default function RunLive({ initial, accounts = [] }) {
                     })
                   )
                 );
-                setToast({ tone: 'info', message: `Marked ${eligibleSelected.length} product(s) as Single Standalone.` });
+                setActionNote(`Marked ${eligibleSelected.length} product(s) as Single Standalone.`);
               }}
             >
               Set Standalone
@@ -585,7 +591,7 @@ export default function RunLive({ initial, accounts = [] }) {
                     })
                   )
                 );
-                setToast({ tone: 'info', message: `Marked ${eligibleSelected.length} product(s) as Variant.` });
+                setActionNote(`Marked ${eligibleSelected.length} product(s) as Variant.`);
               }}
             >
               Set Variant
@@ -596,6 +602,11 @@ export default function RunLive({ initial, accounts = [] }) {
               </button>
             ) : null}
           </p>
+          {actionNote ? (
+            <p style={{ margin: '6px 0 10px', padding: '8px 12px', borderRadius: 8, background: '#ECFDF5', color: '#047857', fontSize: 12.5, fontWeight: 600 }}>
+              {actionNote}
+            </p>
+          ) : null}
           {live && !rows.length ? (
             <div className="catalog-skeleton" aria-busy="true" aria-label="Loading products"><span /><span /><span /></div>
           ) : (
@@ -655,7 +666,7 @@ export default function RunLive({ initial, accounts = [] }) {
                               });
                               if (res.ok) {
                                 item.priceUsd = nextVal;
-                                setToast({ tone: 'info', message: `Updated ${item.asin} price to $${nextVal.toFixed(2)}.` });
+                                setActionNote(`Updated ${item.asin} price to $${nextVal.toFixed(2)}.`);
                               }
                             }}
                             onKeyDown={(e) => {
@@ -750,6 +761,11 @@ export default function RunLive({ initial, accounts = [] }) {
               {pushedChosen.length ? `Delete selected (${pushedChosen.length})` : 'Delete selected'}
             </button>
           </p>
+          {actionNote ? (
+            <p style={{ margin: '6px 0 10px', padding: '8px 12px', borderRadius: 8, background: '#ECFDF5', color: '#047857', fontSize: 12.5, fontWeight: 600 }}>
+              {actionNote}
+            </p>
+          ) : null}
           <div className="table-wrap panel-table">
             <table className="data-table">
               <thead>
@@ -945,6 +961,11 @@ export default function RunLive({ initial, accounts = [] }) {
                 ? `${removeAsin.split(',').length} selected products will be removed from Ozon. They leave the pushed list and can be pushed again later.`
                 : `${removeAsin} will be removed from ${accounts.find((account) => account.id === (run.offerAccounts?.[removeAsin] || run.accountId))?.name || run.accountName} on Ozon. It leaves the pushed list and can be pushed again later.`}
             </p>
+          {actionNote ? (
+            <p style={{ margin: '6px 0 10px', padding: '8px 12px', borderRadius: 8, background: '#ECFDF5', color: '#047857', fontSize: 12.5, fontWeight: 600 }}>
+              {actionNote}
+            </p>
+          ) : null}
             <div className="modal-actions">
               <button type="button" className="button-secondary" onClick={() => setRemoveAsin('')} disabled={!!busy}>Cancel</button>
               <button type="button" className="row-delete" onClick={() => deletePushed(removeAsin.split(','))} disabled={!!busy}>
