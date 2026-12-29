@@ -337,7 +337,17 @@ async function fetchJson(url, label, retries = 4) {
 // ─── Parsers ──────────────────────────────────────────────────────────────────
 
 function parseWeightGrams(productInfo) {
-  const raw = productInfo?.["Item Weight"] ?? productInfo?.["Net Weight"] ?? null;
+  const raw =
+    productInfo?.["Item Weight"] ??
+    productInfo?.["Net Weight"] ??
+    productInfo?.["Weight"] ??
+    productInfo?.["Package Weight"] ??
+    productInfo?.["Shipping Weight"] ??
+    productInfo?.["item_weight"] ??
+    productInfo?.["weight"] ??
+    productInfo?.["Product Dimensions"] ??
+    productInfo?.["Package Dimensions"] ??
+    null;
   if (!raw) return null;
   const str = String(raw).trim();
   const kgMatch = str.match(/([\d.]+)\s*kg/i);
