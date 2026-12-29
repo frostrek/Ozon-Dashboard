@@ -464,7 +464,23 @@ function buildTemplateFallback(product) {
     }
   }
   if (!productType) {
-    productType = String(product.name || "").split(/[|,\-–]/)[0].trim().slice(0, 60) || "Товар";
+    const rawPrefix = String(product.name || "").split(/[|,\-–]/)[0].trim().slice(0, 60);
+    if (rawPrefix && !/[а-яА-ЯёЁ]/.test(rawPrefix)) {
+      try {
+        const gtRes = await fetch(
+          `https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=ru&dt=t&q=${encodeURIComponent(rawPrefix)}`,
+          { signal: AbortSignal.timeout(4000) }
+        );
+        if (gtRes.ok) {
+          const gtData = await gtRes.json();
+          const translated = Array.isArray(gtData?.[0]) ? gtData[0].map((s) => s?.[0] || "").join("").trim() : "";
+          if (translated) productType = translated;
+        }
+      } catch {
+        // ignore
+      }
+    }
+    if (!productType) productType = rawPrefix || "Товар";
   }
 
   // Get size. Keep the brand in Latin and the rest in Russian so the title stays mostly Cyrillic.
