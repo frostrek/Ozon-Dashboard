@@ -527,6 +527,7 @@ async function collectProducts(modules) {
   const scraped = await modules.scraper.runScraper(keyword, brand, rules.minRating, 6, 100, pages, startPage, {
     maxProducts: target,
     sourceUrl: job.sourceUrl || "",
+    uploadAsVariant: job.uploadAsVariant !== false,
     knownAsins: [...known],
     applyWeightGate: job.applyWeightGate !== false,
     weightGateGrams: gate(),
@@ -737,6 +738,10 @@ async function pushAll(modules, products, { fromCheckpoint = false, retry = fals
     try {
       if (job.uploadAsVariant === false && product.upload_as_variant !== true) {
         product.upload_as_variant = false;
+      }
+      if (product.upload_as_variant === false && /-\d+$/.test(String(product.asin || ""))) {
+        log("info", `Skipping pack variant ${product.asin} (Standalone mode).`);
+        continue;
       }
       const result = await modules.push.pushProductToOzon(product, rate, options);
       if (rateLimited) break;
