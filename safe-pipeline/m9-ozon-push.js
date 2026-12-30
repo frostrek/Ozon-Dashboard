@@ -549,6 +549,22 @@ async function resolveCountry(name) {
 export async function pushProductToOzon(p, inrUsdRate, options) {
   const { descriptionCategoryId, typeId, typeLabel, oldPriceMultiplier, skipDuplicateCheck } = options;
 
+  try {
+    const { getMongoDb } = await import("../lib/mongo.js");
+    const db = await getMongoDb();
+    const latest = await db.collection("catalog_products").findOne(
+      { asin: String(p.asin || "").trim().toUpperCase() },
+      { projection: { weight_grams: 1, price_usd: 1, upload_as_variant: 1 } }
+    );
+    if (latest) {
+      if (Number(latest.weight_grams) > 0) p.weight_grams = Number(latest.weight_grams);
+      if (Number(latest.price_usd) > 0) p.price_usd = Number(latest.price_usd);
+      if (typeof latest.upload_as_variant === "boolean") p.upload_as_variant = latest.upload_as_variant;
+    }
+  } catch {
+    // non-fatal
+  }
+
   // ─── DB-LEVEL DUPLICATE LOGGING (Blocking Disabled per user request) ───
   const existingUpload = await isAlreadyUploaded(p.asin);
   if (existingUpload) {
