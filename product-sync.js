@@ -195,7 +195,18 @@ async function fetchForAccount(account, onProgress) {
   const listed = [...byId.values()];
   onProgress(`Found ${listed.length} products on Ozon (${listedArchived.length} archived). Reading details.`);
 
-  const ids = listed.map((item) => item.product_id).filter(Boolean);
+  const allIds = listed.map((item) => item.product_id).filter(Boolean);
+  const fullSync = process.argv.includes('--full');
+  let ids = allIds;
+  if (!fullSync && allIds.length > 0) {
+    const existingRows = await prisma.product.findMany({
+      where: { account_id: account.id },
+      select: { ozon_id: true },
+    });
+    const existingSet = new Set(existingRows.map((r) => String(r.ozon_id)));
+    ids = allIds.filter((id) => !existingSet.has(String(id)));
+    onProgress(`Found ${allIds.length} products on Ozon (${ids.length} new to fetch, ${allIds.length - ids.length} already synced).`);
+  }
   const infoItems = [];
   const chunks = [];
   for (let index = 0; index < ids.length; index += pageSize) {
