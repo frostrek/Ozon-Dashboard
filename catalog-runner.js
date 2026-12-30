@@ -735,6 +735,9 @@ async function pushAll(modules, products, { fromCheckpoint = false, retry = fals
     writeStatus({ currentStep: `push ${index + 1}/${products.length}` });
     log("info", `Pushing product ${index + 1} of ${products.length} (${product.asin}).`);
     try {
+      if (job.uploadAsVariant === false && product.upload_as_variant !== true) {
+        product.upload_as_variant = false;
+      }
       const result = await modules.push.pushProductToOzon(product, rate, options);
       if (rateLimited) break;
       if (result?.success) {
