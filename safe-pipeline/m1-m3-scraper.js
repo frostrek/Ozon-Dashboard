@@ -1036,7 +1036,9 @@ export async function runScraper(keyword = KEYWORD, brandFilter = null, minRatin
                 const w = merged.weight_grams;
                 let maxPacks = 1;
                 
-                if (!w || w <= 0) {
+                if (options.uploadAsVariant === false) {
+                    maxPacks = 1;
+                } else if (!w || w <= 0) {
                     console.log(`  ⚖️  WEIGHT_NOT_CONFIRMED for ${merged.asin}. Falling back to Pack of 1 only.`);
                     maxPacks = 1;
                 } else if (w <= 100) {

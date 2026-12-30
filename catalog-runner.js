@@ -739,7 +739,7 @@ async function pushAll(modules, products, { fromCheckpoint = false, retry = fals
       if (job.uploadAsVariant === false && product.upload_as_variant !== true) {
         product.upload_as_variant = false;
       }
-      if (product.upload_as_variant === false && /-\d+$/.test(String(product.asin || ""))) {
+      if (product.upload_as_variant === false && /-P?\d+$/i.test(String(product.asin || ""))) {
         log("info", `Skipping pack variant ${product.asin} (Standalone mode).`);
         continue;
       }
