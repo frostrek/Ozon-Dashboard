@@ -134,6 +134,9 @@ export default function RunLive({ initial, accounts = [] }) {
   const [selected, setSelected] = useState([]);
   const [copied, setCopied] = useState('');
   const [actionNote, setActionNote] = useState('');
+  const [missingModalItems, setMissingModalItems] = useState(null);
+  const [missingEdits, setMissingEdits] = useState({});
+  const [savingMissing, setSavingMissing] = useState(false);
   const [menuAsin, setMenuAsin] = useState('');
   const [logQuery, setLogQuery] = useState('');
   const [logLevel, setLogLevel] = useState('all');
@@ -483,7 +486,30 @@ export default function RunLive({ initial, accounts = [] }) {
               {busy === 'delete-run' ? 'Deleting...' : 'Delete run'}
             </button>
             {canPush ? (
-              <button type="button" className="dash-primary" disabled={actionsLocked || !eligibleSelected.length} onClick={() => setConfirmOpen(true)}>
+              <button
+                type="button"
+                className="dash-primary"
+                disabled={actionsLocked || !eligibleSelected.length}
+                onClick={() => {
+                  const selectedRows = rows.filter((r) => eligibleSelected.includes(r.asin));
+                  const missing = selectedRows.filter(
+                    (r) => !(Number(r.weightGrams) > 0) || !(Number(r.priceUsd) > 0)
+                  );
+                  if (missing.length > 0) {
+                    const init = {};
+                    for (const m of missing) {
+                      init[m.asin] = {
+                        weightGrams: Number(m.weightGrams) > 0 ? String(m.weightGrams) : '',
+                        priceUsd: Number(m.priceUsd) > 0 ? String(m.priceUsd) : '',
+                      };
+                    }
+                    setMissingEdits(init);
+                    setMissingModalItems(missing);
+                  } else {
+                    setConfirmOpen(true);
+                  }
+                }}
+              >
                 {eligibleSelected.length ? `Push selected (${eligibleSelected.length})` : 'Push to Ozon'}
               </button>
             ) : null}
@@ -597,7 +623,30 @@ export default function RunLive({ initial, accounts = [] }) {
               Set Variant
             </button>
             {canPush ? (
-              <button type="button" className="dash-primary" disabled={actionsLocked || !eligibleSelected.length} onClick={() => setConfirmOpen(true)}>
+              <button
+                type="button"
+                className="dash-primary"
+                disabled={actionsLocked || !eligibleSelected.length}
+                onClick={() => {
+                  const selectedRows = rows.filter((r) => eligibleSelected.includes(r.asin));
+                  const missing = selectedRows.filter(
+                    (r) => !(Number(r.weightGrams) > 0) || !(Number(r.priceUsd) > 0)
+                  );
+                  if (missing.length > 0) {
+                    const init = {};
+                    for (const m of missing) {
+                      init[m.asin] = {
+                        weightGrams: Number(m.weightGrams) > 0 ? String(m.weightGrams) : '',
+                        priceUsd: Number(m.priceUsd) > 0 ? String(m.priceUsd) : '',
+                      };
+                    }
+                    setMissingEdits(init);
+                    setMissingModalItems(missing);
+                  } else {
+                    setConfirmOpen(true);
+                  }
+                }}
+              >
                 {eligibleSelected.length ? `Push selected (${eligibleSelected.length})` : 'Push to Ozon'}
               </button>
             ) : null}
@@ -904,6 +953,91 @@ export default function RunLive({ initial, accounts = [] }) {
       </section>
         </div>
       </div>
+
+      {missingModalItems ? (
+        <div className="modal-back" role="presentation" onClick={() => { if (!savingMissing) setMissingModalItems(null); }}>
+          <div className="confirm-card" style={{ width: '100%', maxWidth: 580, boxSizing: 'border-box', textAlign: 'left', padding: '22px 24px', background: '#FFFFFF', borderRadius: 14 }} onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ margin: '0 0 6px', fontSize: 17, color: '#0F2E2B' }}>Missing Product Details Required</h2>
+            <p style={{ margin: '0 0 14px', fontSize: 12.5, color: '#5A7572' }}>
+              Ozon requires Weight (g) and Price (USD) for every product. Fill in the missing fields below to continue pushing:
+            </p>
+            <div style={{ display: 'grid', gap: 10, maxHeight: 300, overflowY: 'auto', marginBottom: 16 }}>
+              {missingModalItems.map((m) => (
+                <div key={m.asin} style={{ display: 'grid', gridTemplateColumns: '1fr 110px 110px', gap: 8, alignItems: 'center', padding: '8px 10px', borderRadius: 8, background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
+                  <div style={{ minWidth: 0 }}>
+                    <div style={{ fontSize: 12.5, fontWeight: 600, color: '#0F172A', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name || m.asin}</div>
+                    <div style={{ fontSize: 11, color: '#64748B' }}>{m.asin}</div>
+                  </div>
+                  <label style={{ display: 'grid', gap: 2, fontSize: 11, fontWeight: 600 }}>
+                    Weight (g)
+                    <input
+                      type="number"
+                      min="1"
+                      placeholder="e.g. 200"
+                      value={missingEdits[m.asin]?.weightGrams ?? ''}
+                      onChange={(e) => setMissingEdits((prev) => ({ ...prev, [m.asin]: { ...prev[m.asin], weightGrams: e.target.value } }))}
+                      style={{ width: '100%', boxSizing: 'border-box', padding: '5px 8px', borderRadius: 6, border: '1px solid #CBD5E1', fontSize: 12.5 }}
+                    />
+                  </label>
+                  <label style={{ display: 'grid', gap: 2, fontSize: 11, fontWeight: 600 }}>
+                    Price (USD)
+                    <input
+                      type="number"
+                      step="0.01"
+                      min="0.01"
+                      placeholder="e.g. 19.99"
+                      value={missingEdits[m.asin]?.priceUsd ?? ''}
+                      onChange={(e) => setMissingEdits((prev) => ({ ...prev, [m.asin]: { ...prev[m.asin], priceUsd: e.target.value } }))}
+                      style={{ width: '100%', boxSizing: 'border-box', padding: '5px 8px', borderRadius: 6, border: '1px solid #CBD5E1', fontSize: 12.5 }}
+                    />
+                  </label>
+                </div>
+              ))}
+            </div>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button type="button" className="button-secondary" disabled={savingMissing} onClick={() => setMissingModalItems(null)}>Cancel</button>
+              <button
+                type="button"
+                className="dash-primary"
+                disabled={savingMissing}
+                onClick={async () => {
+                  const allValid = missingModalItems.every((m) => {
+                    const ed = missingEdits[m.asin] || {};
+                    return Number(ed.weightGrams) > 0 && Number(ed.priceUsd) > 0;
+                  });
+                  if (!allValid) {
+                    setActionNote('Please enter a valid Weight (g) and Price (USD) for all listed items.');
+                    return;
+                  }
+                  setSavingMissing(true);
+                  try {
+                    await Promise.all(
+                      missingModalItems.map(async (m) => {
+                        const ed = missingEdits[m.asin];
+                        const w = Number(ed.weightGrams);
+                        const p = Number(ed.priceUsd);
+                        await fetch('/api/catalog/scraped', {
+                          method: 'PATCH',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ asin: m.asin, weight_grams: w, price_usd: p }),
+                        });
+                        m.weightGrams = w;
+                        m.priceUsd = p;
+                      })
+                    );
+                    setMissingModalItems(null);
+                    setConfirmOpen(true);
+                  } finally {
+                    setSavingMissing(false);
+                  }
+                }}
+              >
+                {savingMissing ? 'Saving...' : 'Save & Continue Push'}
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
 
       {confirmOpen ? (
         <div className="modal-back" role="presentation" onClick={() => !busy && setConfirmOpen(false)}>
