@@ -575,7 +575,23 @@ export default function NewRunForm({ accounts, activeRun = null }) {
             </button>
           </div>
 
-          {showFilters ? (
+          <label className="field" style={{ marginTop: 10 }}>
+            <span className="field-label">Maximum Weight (grams, optional)</span>
+            <input
+              inputMode="numeric"
+              value={scrapeRules?.custom?.kind === 'weight_max' ? (scrapeRules.custom.amount || '') : ''}
+              placeholder="e.g. 500 (leave blank for no limit)"
+              onChange={(event) => {
+                const val = event.target.value.replace(/[^\d]/g, '');
+                setScrapeRules((current) => ({
+                  ...current,
+                  custom: val ? { kind: 'weight_max', amount: val } : { kind: 'none', amount: '' },
+                }));
+              }}
+            />
+          </label>
+
+          {false && showFilters ? (
             <div className="catalog-filters-stack">
               <fieldset className="catalog-condition" disabled={!settingsReady}>
                 <legend>Allowed Weight Bands</legend>
