@@ -694,6 +694,8 @@ export default function NewRunForm({ accounts, activeRun = null }) {
               </label>
             </div>
 
+            {false && (
+              <>
             <div className="field">
               <span className="field-label">Pages to scrape (1–10)</span>
               <input
@@ -728,6 +730,8 @@ export default function NewRunForm({ accounts, activeRun = null }) {
                 />
               </label>
             </div>
+              </>
+            )}
 
             <label className="catalog-checkbox" style={{ marginTop: 12, display: 'inline-flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
               <input
