@@ -966,7 +966,17 @@ export default function RunLive({ initial, accounts = [] }) {
                 <div key={m.asin} style={{ display: 'grid', gridTemplateColumns: '1fr 110px 110px', gap: 8, alignItems: 'center', padding: '8px 10px', borderRadius: 8, background: '#F8FAFC', border: '1px solid #E2E8F0' }}>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontSize: 12.5, fontWeight: 600, color: '#0F172A', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{m.name || m.asin}</div>
-                    <div style={{ fontSize: 11, color: '#64748B' }}>{m.asin}</div>
+                    <div style={{ fontSize: 11, color: '#64748B', display: 'flex', gap: 8, alignItems: 'center' }}>
+                      <span>{m.asin}</span>
+                      <a
+                        href={m.amazonUrl || `https://www.amazon.in/dp/${m.asin}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        style={{ color: '#047857', fontWeight: 600, textDecoration: 'none' }}
+                      >
+                        Open on Amazon ↗
+                      </a>
+                    </div>
                   </div>
                   <label style={{ display: 'grid', gap: 2, fontSize: 11, fontWeight: 600 }}>
                     Weight (g)
